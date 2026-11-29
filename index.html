@@ -3,93 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Adventskalender – Weihnachten in aller Welt · Universität Heidelberg</title>
-  <meta name="description" content="Adventskalender des Deutschkurses der Universität Heidelberg: 24 Fenster, 24 Geschichten über Weihnachten und Neujahr in aller Welt.">
+  <title>Adventskalender · Weihnachten in aller Welt</title>
+  <meta name="description" content="Adventskalender unseres Deutschkurses: 24 Fenster, 24 Geschichten über Weihnachten und Neujahr in aller Welt.">
+  <meta name="theme-color" content="#1D4636">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;600;700&family=Barlow:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <header class="kopf">
     <div class="kopf__inner">
-      <a class="marke" href="https://www.uni-heidelberg.de" target="_blank" rel="noopener">
-        <span class="siegel" aria-hidden="true"></span>
-        <span class="marke__text">
-          <strong>Universität Heidelberg</strong>
-          <span>Zukunft. Seit 1386.</span>
-        </span>
+      <a class="marke" href="#">
+        <strong>Adventskalender</strong>
+        <span data-feld="kurs">Deutschkurs</span>
       </a>
-      <span class="kopf__kurs" data-feld="kurs">Deutschkurs</span>
+      <nav class="kopf__nav" aria-label="Seitennavigation">
+        <a href="#kalender">Kalender</a>
+        <a href="#plan-titel">Wer schreibt wann?</a>
+        <a href="#mitmachen">Mitmachen</a>
+      </nav>
     </div>
   </header>
 
   <main>
     <section class="intro">
-      <p class="kicker">Adventskalender <span data-feld="jahr">2026</span></p>
-      <h1 class="titel">
-        <b>Weihnachten</b>
-        <span>in aller Welt</span>
-      </h1>
-      <p class="lead">
-        24 Fenster, 24 Geschichten. Jeden Tag im Dezember erzählt jemand aus
-        unserem Kurs, wie man in seinem Land Weihnachten oder Neujahr feiert.
-        Öffnen Sie ein Fenster&nbsp;– und lesen Sie mit.
-      </p>
+      <div class="intro__inner">
+        <span class="wasserzeichen" aria-hidden="true">Advent</span>
+        <p class="kicker">Dezember <span data-feld="jahr">2026</span></p>
+        <h1 class="titel">Weihnachten<br>in aller Welt</h1>
+        <p class="lead">
+          24 Fenster, 24 Geschichten. Jeden Tag im Dezember erzählt jemand aus
+          unserem Kurs, wie man in seinem Land Weihnachten oder Neujahr feiert.
+        </p>
+      </div>
     </section>
 
-    <section class="hof" aria-label="Kalender">
-      <div class="fassade">
-        <div class="giebel" aria-hidden="true">
-          <svg viewBox="0 0 1000 120" preserveAspectRatio="none">
-            <polygon points="0,120 500,0 1000,120" class="giebel__flaeche"/>
-            <polyline points="0,120 500,0 1000,120" class="giebel__linie"/>
-            <polyline points="70,112 500,12 930,112" class="giebel__linie giebel__linie--fein"/>
-          </svg>
-          <span class="giebel__inschrift">Semper apertus</span>
-        </div>
-        <div class="gesims" aria-hidden="true"></div>
-
-        <ol class="raster" id="raster"></ol>
-
-        <div class="sockel" aria-hidden="true"></div>
-      </div>
-      <p class="hof__hinweis" id="hinweis"></p>
+    <section class="kalender" id="kalender" aria-label="Kalender">
+      <ol class="raster" id="raster"></ol>
+      <p class="hinweis" id="hinweis"></p>
     </section>
 
     <section class="plan" aria-labelledby="plan-titel">
       <div class="abschnitt__kopf">
-        <h2 id="plan-titel"><b>Wer schreibt</b> <span>wann?</span></h2>
-        <p>Jeder Tag gehört einer Person aus dem Kurs. Freie Tage sind noch zu vergeben.</p>
+        <h2 id="plan-titel">Wer schreibt wann?</h2>
+        <p>Jeder Tag gehört einer Person aus dem Kurs.</p>
       </div>
       <ol class="plan__liste" id="plan"></ol>
     </section>
 
-    <section class="mitmachen" aria-labelledby="mitmachen-titel">
-      <div class="abschnitt__kopf">
-        <h2 id="mitmachen-titel"><b>Mitmachen</b> <span>so geht’s</span></h2>
-      </div>
-      <div class="mitmachen__spalten">
-        <div>
-          <h3>Thema</h3>
-          <p>Wie feiert man Weihnachten oder Neujahr in Ihrem Land? Erzählen Sie von Ihrer Familie, Ihrer Stadt, Ihren Erinnerungen.</p>
+    <section class="mitmachen" id="mitmachen" aria-labelledby="mitmachen-titel">
+      <div class="mitmachen__inner">
+        <div class="mitmachen__text">
+          <h2 id="mitmachen-titel">Mitmachen</h2>
+          <p>Ein Tag ist noch frei? Sagen Sie Ihrer Kursleitung Bescheid und erzählen Sie, wie man bei Ihnen feiert.</p>
         </div>
-        <div>
-          <h3>Länge</h3>
-          <p>Etwa 80 bis 150 Wörter auf Deutsch. Ein Foto ist willkommen, aber kein Muss.</p>
-        </div>
-        <div>
-          <h3>Ideen</h3>
-          <p>Wann feiert man? Was isst man? Gibt es Geschenke? Welches Lied singt man? Und wie sagt man „Frohe Weihnachten“ in Ihrer Sprache?</p>
-        </div>
+        <dl class="mitmachen__liste">
+          <div>
+            <dt>Thema</dt>
+            <dd>Weihnachten oder Neujahr in Ihrem Land: Was isst man, was schenkt man, was singt man?</dd>
+          </div>
+          <div>
+            <dt>Länge</dt>
+            <dd>80 bis 150 Wörter auf Deutsch. Ein Foto ist willkommen.</dd>
+          </div>
+          <div>
+            <dt>Gruß</dt>
+            <dd>Wie sagt man „Frohe Weihnachten“ in Ihrer Sprache?</dd>
+          </div>
+        </dl>
       </div>
     </section>
   </main>
 
   <footer class="fuss">
     <div class="fuss__inner">
-      <span><span data-feld="kurs">Deutschkurs</span> · Universität Heidelberg · Advent <span data-feld="jahr">2026</span></span>
+      <span><span data-feld="kurs">Deutschkurs</span> · Advent <span data-feld="jahr">2026</span></span>
       <button type="button" class="link-knopf" id="zuruecksetzen">Alle Fenster schließen</button>
     </div>
   </footer>
@@ -100,7 +90,7 @@
       <span class="karte__monat">Dezember</span>
       <span class="karte__wochentag" id="karte-wochentag">Dienstag</span>
     </div>
-    <button type="button" class="karte__zu" id="karte-zu">Schließen</button>
+    <button type="button" class="karte__zu" id="karte-zu" aria-label="Schließen"></button>
     <div class="karte__inhalt">
       <div id="karte-text" tabindex="-1" autofocus></div>
       <nav class="karte__nav" aria-label="Weitere Tage">

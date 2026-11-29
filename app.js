@@ -35,6 +35,8 @@
 
   function $(id) { return document.getElementById(id); }
 
+  var PFEIL = '<svg class="pfeil" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 6h14.5M9.5 1l5 5-5 5"/></svg>';
+
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -57,6 +59,9 @@
   function istHeute(tag) { return heute().getTime() === datum(tag).getTime(); }
 
   function erlaubt(tag) { return !SPERRE || heute() >= datum(tag); }
+
+  // Adventssonntage und Heiligabend bekommen rote Läden
+  function rot(tag) { return tag === 24 || datum(tag).getDay() === 0; }
 
   function geoeffnet() {
     try { return JSON.parse(localStorage.getItem(SPEICHER)) || []; }
@@ -107,28 +112,26 @@
     var li = document.createElement("li");
     li.className = "platz";
     if (istHeute(tag)) li.classList.add("platz--heute");
+    if (rot(tag)) li.classList.add("platz--rot");
     if (!erlaubt(tag)) li.classList.add("platz--gesperrt");
     if (offen.indexOf(tag) !== -1 && erlaubt(tag)) li.classList.add("platz--offen");
 
-    var innen;
+    var innen = '<span class="innen__tag">' + tag + "</span>" + PFEIL;
     if (!leer(t.land) || !leer(t.name)) {
-      innen =
+      innen +=
         (leer(t.land) ? "" : '<span class="innen__land">' + esc(t.land) + "</span>") +
         (leer(t.name) ? "" : '<span class="innen__name">' + esc(t.name) + "</span>");
     } else {
-      innen = '<span class="innen__leer">frei</span>';
+      innen += '<span class="innen__leer">noch frei</span>';
     }
 
     li.innerHTML =
-      '<span class="schild" aria-hidden="true">' + tag + "</span>" +
-      '<button type="button" class="fenster" aria-label="Fenster ' + tag + '. Dezember öffnen">' +
-        '<span class="rahmen"><span class="oeffnung">' +
-          '<span class="innen">' + innen + "</span>" +
-          '<span class="laden laden--l"></span>' +
-          '<span class="laden laden--r"></span>' +
-        "</span></span>" +
-      "</button>" +
-      '<span class="sims" aria-hidden="true"></span>';
+      '<button type="button" class="fenster" aria-label="' + tag + '. Dezember öffnen">' +
+        '<span class="innen" aria-hidden="true">' + innen + "</span>" +
+        '<span class="laden laden--l" aria-hidden="true"><span class="nummer">' + tag +
+          (istHeute(tag) ? "<small>Heute</small>" : "") + "</span></span>" +
+        '<span class="laden laden--r" aria-hidden="true"></span>' +
+      "</button>";
 
     li.querySelector(".fenster").addEventListener("click", function () { oeffnen(tag); });
     plaetze[tag] = li;
@@ -153,12 +156,24 @@
   (function () {
     var h = $("hinweis");
     var jetzt = heute();
-    if (SPERRE && jetzt < datum(1)) {
-      h.textContent = "Das erste Fenster öffnet sich am 1. Dezember " + JAHR + ".";
-    } else if (jetzt.getFullYear() === JAHR && jetzt.getMonth() === 11 && jetzt.getDate() <= 24) {
-      h.textContent = "Heute ist der " + jetzt.getDate() + ". Dezember – das rote Schild zeigt das Fenster des Tages.";
+    var tagMs = 864e5;
+    if (jetzt < datum(1) && jetzt.getFullYear() === JAHR) {
+      var bis = Math.round((datum(1) - jetzt) / tagMs);
+      h.textContent = bis === 1
+        ? "Morgen ist der 1. Dezember – dann geht es los."
+        : "Noch " + bis + " Tage bis zum 1. Dezember.";
+    } else if (jetzt.getFullYear() === JAHR && jetzt.getMonth() === 11) {
+      var t = jetzt.getDate();
+      if (t < 24) {
+        var rest = 24 - t;
+        h.textContent = "Heute ist der " + t + ". Dezember. Noch " + rest + (rest === 1 ? " Tag" : " Tage") + " bis Heiligabend.";
+      } else if (t === 24) {
+        h.textContent = "Heiligabend. Frohe Weihnachten!";
+      } else {
+        h.textContent = "Frohe Weihnachten und einen guten Rutsch ins neue Jahr!";
+      }
     } else {
-      h.textContent = "Klicken Sie auf ein Fenster, um die Läden zu öffnen.";
+      h.textContent = "Klicken Sie auf ein Fenster, um es zu öffnen.";
     }
   })();
 
@@ -173,7 +188,8 @@
       li.className = "plan__eintrag" + (frei ? " plan__eintrag--frei" : "");
       li.innerHTML =
         '<button type="button" class="plan__knopf">' +
-          '<span class="plan__datum">' + tag + ".<small>" + esc(wochentag(tag, true)) + "</small></span>" +
+          '<span class="plan__datum">' + tag + ".</span>" +
+          '<span class="plan__wt">' + esc(wochentag(tag, true)) + "</span>" +
           '<span class="plan__name">' + (frei ? "noch frei" : esc(t.name)) + "</span>" +
           '<span class="plan__land">' + esc(t.land || "") + "</span>" +
         "</button>";
@@ -204,18 +220,19 @@
 
     $("karte-tag").textContent = tag;
     $("karte-wochentag").textContent = wochentag(tag);
+    karte.classList.toggle("karte--rot", rot(tag));
 
     var html = "";
     var kicker = [];
-    if (!leer(t.land)) kicker.push(esc(t.land));
-    if (!leer(t.name)) kicker.push("<span>von " + esc(t.name) + "</span>");
+    if (!leer(t.land)) kicker.push("<b>" + esc(t.land) + "</b>");
+    if (!leer(t.name)) kicker.push("von " + esc(t.name));
     if (kicker.length) html += '<p class="karte__kicker">' + kicker.join(" · ") + "</p>";
 
     if (leer(t.text)) {
       html += '<h2 class="karte__titel" id="karte-titel">' + esc(leer(t.titel) ? "Bald hier" : t.titel) + "</h2>";
       if (leer(t.name)) {
         html += '<p class="karte__leer">Dieser Tag ist noch frei. Möchten Sie ihn übernehmen? ' +
-                "Sprechen Sie mit Ihrer Kursleitung.</p>";
+                "Sagen Sie Ihrer Kursleitung Bescheid.</p>";
       } else {
         html += '<p class="karte__leer">Hier erzählt bald <strong>' + esc(t.name) + "</strong>" +
                 (leer(t.land) ? "" : " aus " + esc(t.land)) +
@@ -250,10 +267,10 @@
     var zurueck = $("karte-zurueck");
     var weiter = $("karte-weiter");
     zurueck.hidden = aktuell <= 1;
-    zurueck.textContent = "← " + (aktuell - 1) + ". Dezember";
+    zurueck.innerHTML = PFEIL + (aktuell - 1) + ". Dezember";
     var naechster = aktuell + 1;
     weiter.hidden = naechster > 24 || !erlaubt(naechster);
-    weiter.textContent = naechster + ". Dezember →";
+    weiter.innerHTML = naechster + ". Dezember" + PFEIL;
   }
 
   function wechseln(tag) {

@@ -7,71 +7,68 @@
   <title>Inhalte bearbeiten · Adventskalender</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    .ed { max-width: 880px; margin: 0 auto; padding: 56px 24px 120px; }
-    .ed .lead { margin-top: 18px; font-size: 17px; }
-    .ed ol.schritte { margin: 18px 0 0; padding-left: 20px; color: #3D3732; }
+    .ed { max-width: 880px; margin: 0 auto; padding: 64px var(--rand) 140px; }
+    .ed .titel { font-size: clamp(32px, 5vw, 48px); }
+    .ed .lead { font-size: 17px; margin-top: 18px; }
+    .ed ol.schritte { margin: 18px 0 0; padding-left: 20px; color: var(--text-lese); }
     .ed ol.schritte li { margin: 4px 0; }
 
     .ed__einst {
       display: grid; grid-template-columns: 1fr 2fr auto; gap: 20px; align-items: end;
-      margin: 40px 0 28px; padding: 24px 0; border-top: 1px solid var(--tinte); border-bottom: 1px solid var(--linie);
+      margin: 44px 0 12px; padding: 24px; background: var(--flaeche);
     }
     .feld { display: flex; flex-direction: column; gap: 6px; }
     .feld span {
-      font-family: var(--schrift-titel); font-size: 13px; font-weight: 600;
-      letter-spacing: .08em; text-transform: uppercase; color: var(--grau);
+      font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--grau);
     }
     .feld input, .feld textarea {
-      font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid #CFC7BA;
-      background: #fff; border-radius: 0; color: var(--tinte); width: 100%;
+      font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--linie);
+      background: var(--weiss); border-radius: 0; color: var(--text); width: 100%;
     }
-    .feld input:focus, .feld textarea:focus { outline: none; border-color: var(--rot); box-shadow: 0 0 0 1px var(--rot); }
-    .feld textarea { min-height: 180px; resize: vertical; line-height: 1.5; }
+    .feld input:focus, .feld textarea:focus { outline: none; border-color: var(--tanne); box-shadow: 0 0 0 1px var(--tanne); }
+    .feld textarea { min-height: 180px; resize: vertical; line-height: 1.6; }
     .feld small { font-size: 13px; color: var(--grau); }
     .haken { display: flex; gap: 10px; align-items: center; padding-bottom: 10px; font-size: 15px; white-space: nowrap; }
-    .haken input { accent-color: var(--rot); width: 18px; height: 18px; }
+    .haken input { accent-color: var(--tanne); width: 18px; height: 18px; }
 
     .tag { border-bottom: 1px solid var(--linie); }
     .tag summary {
-      list-style: none; cursor: pointer; display: grid; grid-template-columns: 56px 1fr auto;
+      list-style: none; cursor: pointer; display: grid; grid-template-columns: 48px 1fr auto;
       gap: 12px; align-items: baseline; padding: 14px 0;
     }
     .tag summary::-webkit-details-marker { display: none; }
-    .tag summary b { font-family: var(--schrift-titel); font-size: 18px; color: var(--rot); }
+    .tag summary b { font-weight: 700; color: var(--rot); }
     .tag summary .wer { font-weight: 500; }
-    .tag summary .wer.leer { color: #A69E93; font-style: italic; font-weight: 400; }
-    .tag summary .status {
-      font-family: var(--schrift-titel); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--grau);
-    }
-    .tag summary .status.fertig { color: var(--gruen); font-weight: 600; }
-    .tag[open] summary { border-bottom: 1px dashed var(--linie); }
-    .tag__felder { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; padding: 20px 0 28px; }
+    .tag summary .wer.leer { color: var(--grau-hell); font-weight: 400; }
+    .tag summary .status { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--grau); }
+    .tag summary .status.fertig { color: var(--tanne); font-weight: 700; }
+    .tag summary:hover .wer { color: var(--rot); }
+    .tag__felder { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; padding: 8px 0 28px; }
     .tag__felder .breit { grid-column: 1 / -1; }
 
     .leiste {
-      position: fixed; left: 0; right: 0; bottom: 0; background: var(--papier);
-      border-top: 4px solid var(--rot); z-index: 5;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+      background: var(--weiss); border-top: 1px solid var(--linie);
     }
     .leiste__inner {
-      max-width: 1080px; margin: 0 auto; padding: 14px 24px; display: flex; gap: 12px;
-      align-items: center; flex-wrap: wrap;
+      max-width: var(--breite); margin: 0 auto; padding: 14px var(--rand);
+      display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
     }
     .leiste__info { margin-right: auto; font-size: 14px; color: var(--grau); }
     .knopf {
-      font-family: var(--schrift-titel); font-weight: 600; font-size: 15px; letter-spacing: .06em;
-      text-transform: uppercase; padding: 10px 18px; border: 1px solid var(--rot);
-      background: #fff; color: var(--rot); cursor: pointer; text-decoration: none;
+      font-size: 15px; padding: 11px 20px; border: 1px solid var(--tanne);
+      background: var(--weiss); color: var(--tanne); cursor: pointer; text-decoration: none;
     }
-    .knopf:hover { background: var(--sand); }
-    .knopf--voll { background: var(--rot); color: #fff; }
+    .knopf:hover { background: var(--flaeche); }
+    .knopf--voll { background: var(--rot); border-color: var(--rot); color: var(--weiss); }
     .knopf--voll:hover { background: var(--rot-dunkel); border-color: var(--rot-dunkel); }
 
     @media (max-width: 640px) {
       .ed__einst, .tag__felder { grid-template-columns: 1fr; }
-      .haken { padding-bottom: 0; }
+      .haken { padding-bottom: 0; white-space: normal; }
     }
   </style>
 </head>
@@ -80,19 +77,16 @@
   <header class="kopf">
     <div class="kopf__inner">
       <a class="marke" href="index.html">
-        <span class="siegel" aria-hidden="true"></span>
-        <span class="marke__text">
-          <strong>Universität Heidelberg</strong>
-          <span>Adventskalender · Inhalte</span>
-        </span>
+        <strong>Adventskalender</strong>
+        <span>Inhalte bearbeiten</span>
       </a>
-      <a class="link-knopf" href="index.html">Zum Kalender</a>
+      <nav class="kopf__nav"><a href="index.html">Zum Kalender</a></nav>
     </div>
   </header>
 
   <main class="ed">
     <p class="kicker">Für die Kursleitung</p>
-    <h1 class="titel" style="font-size:clamp(36px,6vw,60px)"><b>Inhalte</b> <span>bearbeiten</span></h1>
+    <h1 class="titel">Inhalte bearbeiten</h1>
     <p class="lead">Tragen Sie hier ein, wer an welchem Tag schreibt, und fügen Sie die Texte ein, sobald sie fertig sind.</p>
     <ol class="schritte">
       <li>Felder ausfüllen – alles wird automatisch in diesem Browser zwischengespeichert.</li>
