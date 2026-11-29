@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adventskalender · Weihnachten in aller Welt</title>
   <meta name="description" content="Adventskalender unseres Deutschkurses: 24 Fenster für den ganzen Dezember. Jede Person erzählt, wie man in ihrem Land Weihnachten oder Neujahr feiert.">
-  <meta name="theme-color" content="#1D4636">
+  <meta name="theme-color" content="#0F2A20">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -36,16 +36,28 @@
   </div>
 
   <main>
+    <div class="nacht">
+    <canvas class="schnee" id="schnee" aria-hidden="true"></canvas>
+
     <section class="intro">
       <div class="girlande" id="girlande" aria-hidden="true"></div>
+      <div class="sterne" aria-hidden="true">
+        <svg class="stern" style="left:47%;top:34%;width:12px;--sd:0s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+        <svg class="stern" style="left:58%;top:18%;width:9px;--sd:-1.2s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+        <svg class="stern" style="left:63%;top:62%;width:14px;--sd:-2.1s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+        <svg class="stern" style="left:38%;top:12%;width:8px;--sd:-0.6s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+        <svg class="stern" style="left:90%;top:70%;width:11px;--sd:-1.7s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+        <svg class="stern" style="left:74%;top:80%;width:8px;--sd:-2.6s" viewBox="0 0 20 20"><path d="M10 0C10.8 6.5 13.5 9.2 20 10 13.5 10.8 10.8 13.5 10 20 9.2 13.5 6.5 10.8 0 10 6.5 9.2 9.2 6.5 10 0Z"/></svg>
+      </div>
       <div class="kugeln" aria-hidden="true">
         <svg class="kugel kugel--1" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="162"/><rect x="25" y="158" width="10" height="8" rx="1.5"/><circle cx="30" cy="190" r="24"/><ellipse cx="21" cy="180" rx="6" ry="9" transform="rotate(30 21 180)"/></svg>
         <svg class="kugel kugel--2" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="92"/><rect x="25.5" y="88" width="9" height="7" rx="1.5"/><circle cx="30" cy="114" r="18"/><ellipse cx="23.5" cy="106" rx="4.5" ry="7" transform="rotate(30 23.5 106)"/></svg>
+        <svg class="kugel kugel--stern" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="58"/><path d="M30 57l5.9 12 13.2 1.9-9.6 9.3 2.3 13.2L30 87.2l-11.8 6.2 2.3-13.2-9.6-9.3 13.2-1.9Z"/></svg>
         <svg class="kugel kugel--3" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="128"/><rect x="25" y="124" width="10" height="8" rx="1.5"/><circle cx="30" cy="153" r="21"/><ellipse cx="22" cy="144" rx="5" ry="8" transform="rotate(30 22 144)"/></svg>
       </div>
       <div class="intro__inner">
         <p class="kicker">Adventskalender · Dezember <span data-feld="jahr">2026</span></p>
-        <h1 class="titel">Weihnachten<br>in aller Welt</h1>
+        <h1 class="titel">Weihnachten<br><span>in aller Welt</span></h1>
         <p class="lead">
           24 Fenster für den ganzen Dezember. Alle aus unserem Kurs beschriften
           zwei Fenster und erzählen, wie man in ihrem Land Weihnachten oder
@@ -58,6 +70,18 @@
       <ol class="raster" id="raster"></ol>
       <p class="hinweis" id="hinweis"></p>
     </section>
+
+    <div class="schneedecke" aria-hidden="true">
+        <svg class="tanne" style="left:3%;height:104px" viewBox="0 0 40 60"><path class="tanne__gruen" d="M20 4 31 19H26L35 33H28L38 50H2L12 33H5L14 19H9Z"/><path class="tanne__schnee" d="M20 4 24.6 10.3C22.6 9.6 21 10.4 20 9.4 19 10.4 17.4 9.6 15.4 10.3ZM14 19H26L28 22C25 21 23.5 22.5 20 21.5 16.5 22.5 15 21 12 22ZM12 33H28L30.5 36.5C27 35 24 37 20 35.8 16 37 13 35 9.5 36.5Z"/><rect class="tanne__stamm" x="17.5" y="50" width="5" height="8"/><path class="tanne__stern" d="M20 -3l1.8 3.6 4 .6-2.9 2.8.7 4L20 6.1 16.4 8l.7-4-2.9-2.8 4-.6Z"/></svg>
+        <svg class="tanne" style="left:8.8%;height:66px" viewBox="0 0 40 60"><path class="tanne__gruen" d="M20 4 31 19H26L35 33H28L38 50H2L12 33H5L14 19H9Z"/><path class="tanne__schnee" d="M20 4 24.6 10.3C22.6 9.6 21 10.4 20 9.4 19 10.4 17.4 9.6 15.4 10.3ZM14 19H26L28 22C25 21 23.5 22.5 20 21.5 16.5 22.5 15 21 12 22ZM12 33H28L30.5 36.5C27 35 24 37 20 35.8 16 37 13 35 9.5 36.5Z"/><rect class="tanne__stamm" x="17.5" y="50" width="5" height="8"/></svg>
+        <svg class="tanne" style="right:9.5%;height:78px" viewBox="0 0 40 60"><path class="tanne__gruen" d="M20 4 31 19H26L35 33H28L38 50H2L12 33H5L14 19H9Z"/><path class="tanne__schnee" d="M20 4 24.6 10.3C22.6 9.6 21 10.4 20 9.4 19 10.4 17.4 9.6 15.4 10.3ZM14 19H26L28 22C25 21 23.5 22.5 20 21.5 16.5 22.5 15 21 12 22ZM12 33H28L30.5 36.5C27 35 24 37 20 35.8 16 37 13 35 9.5 36.5Z"/><rect class="tanne__stamm" x="17.5" y="50" width="5" height="8"/></svg>
+        <svg class="tanne" style="right:2.5%;height:118px" viewBox="0 0 40 60"><path class="tanne__gruen" d="M20 4 31 19H26L35 33H28L38 50H2L12 33H5L14 19H9Z"/><path class="tanne__schnee" d="M20 4 24.6 10.3C22.6 9.6 21 10.4 20 9.4 19 10.4 17.4 9.6 15.4 10.3ZM14 19H26L28 22C25 21 23.5 22.5 20 21.5 16.5 22.5 15 21 12 22ZM12 33H28L30.5 36.5C27 35 24 37 20 35.8 16 37 13 35 9.5 36.5Z"/><rect class="tanne__stamm" x="17.5" y="50" width="5" height="8"/><path class="tanne__stern" d="M20 -3l1.8 3.6 4 .6-2.9 2.8.7 4L20 6.1 16.4 8l.7-4-2.9-2.8 4-.6Z"/></svg>
+      <svg class="schneedecke__hang" viewBox="0 0 1440 90" preserveAspectRatio="none">
+        <path class="hinten" d="M0 52C140 26 250 22 380 40 520 60 650 34 790 30 930 26 1050 58 1190 50 1300 44 1380 30 1440 34V90H0Z"/>
+        <path d="M0 62C120 44 240 40 360 54 500 70 620 50 760 48 900 46 1010 72 1150 66 1270 60 1370 48 1440 52V90H0Z"/>
+      </svg>
+    </div>
+    </div>
 
     <section class="plan" aria-labelledby="plan-titel">
       <div class="abschnitt__kopf">
@@ -84,6 +108,7 @@
   </main>
 
   <footer class="fuss">
+    <div class="girlande girlande--fuss" id="girlande-fuss" aria-hidden="true"></div>
     <div class="fuss__inner">
       <span>Frohe Weihnachten und einen guten Rutsch! · <span data-feld="kurs">Deutschkurs</span></span>
       <span class="fuss__links">
@@ -99,6 +124,7 @@
       <span class="karte__monat">Dezember</span>
       <span class="karte__wochentag" id="karte-wochentag"></span>
       <span class="karte__fest" id="karte-fest"></span>
+      <svg class="karte__flocke" viewBox="0 0 40 40" aria-hidden="true"><g><path d="M20 2v36M4.4 11l31.2 18M4.4 29l31.2-18"/><path d="M15 5l5 5 5-5M15 35l5-5 5 5M3.8 17.5l6.8-1.8-1.8-6.8M36.2 22.5l-6.8 1.8 1.8 6.8M8.8 31.1l1.8-6.8-6.8-1.8M31.2 8.9l-1.8 6.8 6.8 1.8"/></g></svg>
     </div>
     <button type="button" class="karte__zu" id="karte-zu" aria-label="Schließen"></button>
     <div class="karte__inhalt">

@@ -614,20 +614,22 @@
 
   /* ---------- Girlande ---------- */
 
-  let girlandenBreite = 0;
-  function girlande() {
-    const box = $("girlande");
+  const girlandenBreite = {};
+  function girlande(id, fein) {
+    const box = $(id);
+    if (!box) return;
     const W = document.documentElement.clientWidth;
-    if (W === girlandenBreite) return;
-    girlandenBreite = W;
+    if (W === girlandenBreite[id]) return;
+    girlandenBreite[id] = W;
 
     const klein = W < 600;
-    const spannen = Math.max(3, Math.round(W / (klein ? 120 : 180)));
+    const spannen = Math.max(3, Math.round(W / (fein ? (klein ? 100 : 140) : (klein ? 120 : 180))));
     const S = W / spannen;
-    const durch = klein ? 18 : 26;
-    const proSpanne = klein ? 3 : 4;
-    const FARBEN = ["#E23B4B", "#F4BE4F", "#36A46B", "#4EA6E0"];
-    const gross = klein ? 1.05 : 1.3;
+    const durch = fein ? (klein ? 12 : 16) : (klein ? 18 : 26);
+    const proSpanne = fein ? 3 : (klein ? 3 : 4);
+    const FARBEN = ["#FF4D5E", "#FFD15C", "#4CD18A", "#5CB8FF"];
+    const gross = fein ? (klein ? 0.9 : 1.05) : (klein ? 1.05 : 1.3);
+    const filterId = "schein-" + id;
 
     let draht = "";
     let lampen = "";
@@ -648,7 +650,7 @@
         lampen +=
           '<g transform="translate(' + x.toFixed(1) + " " + (y - 1).toFixed(1) + ") rotate(" + w.toFixed(1) + ") scale(" + gross + ')">' +
             '<g class="lampe" style="--d:' + dauer + "s;--v:" + verz + 's">' +
-              '<circle class="lampe__schein" cy="12" r="9" fill="' + farbe + '" filter="url(#schein)"/>' +
+              '<circle class="lampe__schein" cy="12" r="9" fill="' + farbe + '" filter="url(#' + filterId + ')"/>' +
               '<path class="lampe__glas" fill="' + farbe + '" d="M0 3.5C4.6 3.5 5 9 4.4 12.5 3.8 16 1.8 18 0 18-1.8 18-3.8 16-4.4 12.5-5 9-4.6 3.5 0 3.5Z"/>' +
               '<ellipse class="lampe__licht" cx="-1.6" cy="9" rx="1" ry="2.4"/>' +
             "</g>" +
@@ -660,16 +662,93 @@
     const H = durch + 34;
     box.innerHTML =
       '<svg width="' + W + '" height="' + H + '" viewBox="0 -2 ' + W + " " + H + '">' +
-        '<defs><filter id="schein" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3.5"/></filter></defs>' +
+        '<defs><filter id="' + filterId + '" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="4"/></filter></defs>' +
         '<path class="girlande__draht" d="' + draht + '"/>' + lampen +
       "</svg>";
+  }
+
+  function girlanden() {
+    girlande("girlande");
+    girlande("girlande-fuss", true);
   }
 
   let groesseTimer;
   window.addEventListener("resize", () => {
     clearTimeout(groesseTimer);
-    groesseTimer = setTimeout(girlande, 150);
+    groesseTimer = setTimeout(girlanden, 150);
   });
+
+  /* ---------- Schneefall ---------- */
+
+  function schneefall() {
+    const c = $("schnee");
+    if (!c || !c.getContext) return;
+    const ctx = c.getContext("2d");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let W = 0, H = 0, flocken = [], laeuft = false;
+
+    function neu(irgendwo) {
+      const r = Math.random() * 1.7 + 0.6;
+      return {
+        x: Math.random() * W,
+        y: irgendwo ? Math.random() * H : -4,
+        r: r,
+        v: 0.18 + r * 0.2,
+        a: Math.random() * Math.PI * 2,
+        w: 0.004 + Math.random() * 0.01,
+        o: 0.3 + Math.random() * 0.5
+      };
+    }
+
+    function groesse() {
+      const r = c.parentNode.getBoundingClientRect();
+      if (Math.round(r.width) === W && Math.round(r.height) === H) return;
+      W = Math.round(r.width);
+      H = Math.round(r.height);
+      c.width = W * dpr;
+      c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const anzahl = Math.min(140, Math.round(W * H / 14000));
+      flocken = Array.from({ length: anzahl }, () => neu(true));
+      if (!LANGSAM) malen();
+    }
+
+    function malen() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#fff";
+      for (const f of flocken) {
+        ctx.globalAlpha = f.o;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function schritt() {
+      if (document.hidden) { laeuft = false; return; }
+      for (const f of flocken) {
+        f.y += f.v;
+        f.a += f.w;
+        f.x += Math.sin(f.a) * 0.35;
+        if (f.y > H + 4) Object.assign(f, neu(false));
+      }
+      malen();
+      requestAnimationFrame(schritt);
+    }
+
+    function starten() {
+      if (laeuft || !LANGSAM) return;
+      laeuft = true;
+      requestAnimationFrame(schritt);
+    }
+
+    groesse();
+    if (window.ResizeObserver) new ResizeObserver(groesse).observe(c.parentNode);
+    else window.addEventListener("resize", groesse);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) starten(); });
+    starten();
+  }
 
   /* ---------- Alles zeichnen ---------- */
 
@@ -682,7 +761,8 @@
     $("admin-leiste").hidden = !Z.lehrer;
   }
 
-  girlande();
+  girlanden();
+  schneefall();
   alleKacheln();
   allesZeichnen(false);
 
