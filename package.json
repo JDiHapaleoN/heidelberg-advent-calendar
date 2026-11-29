@@ -1,0 +1,13 @@
+{
+  "name": "adventskalender",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Adventskalender des Deutschkurses: Studierende beschriften Fenster, die sich an ihrem Tag öffnen.",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

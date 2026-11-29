@@ -1,41 +1,29 @@
 (function () {
   "use strict";
 
-  /* ---------- Daten ---------- */
+  /* ---------- Konstanten ---------- */
 
-  var daten = window.KALENDER || { tage: [] };
+  const ANZAHL = 24;
+  const FESTE = { 6: "Nikolaus", 24: "Heiligabend", 25: "1. Weihnachtstag", 26: "2. Weihnachtstag", 31: "Silvester" };
+  const API = "api/fenster";
+  const LANGSAM = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Vorschau aus dem Editor (editor.html → „Vorschau“)
-  if (/[?&]vorschau\b/.test(location.search)) {
-    try {
-      var entwurf = JSON.parse(localStorage.getItem("hd-advent-entwurf"));
-      if (entwurf && entwurf.tage) daten = entwurf;
-    } catch (e) { /* ignorieren */ }
-  }
+  const PFEIL = '<svg class="pfeil" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 6h14.5M9.5 1l5 5-5 5"/></svg>';
+  const PLUS = '<svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>';
+  const SCHLEIFE =
+    '<span class="schleife" aria-hidden="true"><svg viewBox="0 0 44 30">' +
+      '<path class="s-band" d="M19 14 22.5 15.5 17.5 28.5 15.8 26 13 27Z"/>' +
+      '<path class="s-band" d="M25 14 21.5 15.5 26.5 28.5 28.2 26 31 27Z"/>' +
+      '<path class="s-schlaufe" d="M22 13C16 4 5 3 5 10.5 5 17 15 17.5 22 13Z"/>' +
+      '<path class="s-schlaufe" d="M22 13C28 4 39 3 39 10.5 39 17 29 17.5 22 13Z"/>' +
+      '<path class="s-schatten" d="M22 13C17 8.5 10.5 8 10 11 10.5 14 16 14.5 22 13Z"/>' +
+      '<path class="s-schatten" d="M22 13C27 8.5 33.5 8 34 11 33.5 14 28 14.5 22 13Z"/>' +
+      '<ellipse class="s-knoten" cx="22" cy="13.5" rx="3.6" ry="3.4"/>' +
+    "</svg></span>";
 
-  var JAHR = Number(daten.jahr) || new Date().getFullYear();
-  var SPERRE = Boolean(daten.sperreBisDatum);
-  var SPEICHER = "hd-advent-" + JAHR + "-offen";
+  /* ---------- Hilfen ---------- */
 
-  var tage = {};
-  for (var i = 1; i <= 24; i++) tage[i] = { tag: i };
-  (daten.tage || []).forEach(function (t) {
-    if (t && t.tag >= 1 && t.tag <= 24) tage[t.tag] = t;
-  });
-
-  // Feste, „zufällige“ Reihenfolge wie bei einem echten Adventskalender
-  var REIHENFOLGE = [
-    7, 15, 1, 22, 10, 18,
-    3, 24, 12, 5, 20, 9,
-    16, 2, 19, 11, 23, 6,
-    13, 21, 8, 17, 4, 14
-  ];
-
-  /* ---------- Hilfsfunktionen ---------- */
-
-  function $(id) { return document.getElementById(id); }
-
-  var PFEIL = '<svg class="pfeil" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 6h14.5M9.5 1l5 5-5 5"/></svg>';
+  const $ = (id) => document.getElementById(id);
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -43,270 +31,669 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
-  function leer(s) { return !s || !String(s).trim(); }
+  function lies(key, speicher) {
+    try { return (speicher || localStorage).getItem(key); } catch (e) { return null; }
+  }
+  function schreib(key, wert, speicher) {
+    try {
+      if (wert == null) (speicher || localStorage).removeItem(key);
+      else (speicher || localStorage).setItem(key, wert);
+    } catch (e) { /* privat */ }
+  }
 
-  function datum(tag) { return new Date(JAHR, 11, tag); }
+  function absaetze(text) {
+    return String(text).trim().split(/\n\s*\n/).map((p) =>
+      "<p>" + esc(p.trim()).replace(/\n/g, "<br>") + "</p>").join("");
+  }
 
+  function woerter(s) { return (String(s).trim().match(/\S+/g) || []).length; }
+
+  /* ---------- Zustand ---------- */
+
+  function jahrAuto(d) { return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; }
+  function mitternacht(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+  const Z = {
+    modus: "laden",           // laden | live | offline
+    grund: "",
+    jahr: jahrAuto(new Date()),
+    heute: mitternacht(new Date()),
+    codeNoetig: false,
+    lehrer: false,
+    fenster: {}               // nr -> Eintrag
+  };
+
+  function setzeHeute(iso) {
+    const [j, m, t] = String(iso).split("-").map(Number);
+    if (j && m && t) Z.heute = new Date(j, m - 1, t);
+  }
+
+  function datum(tag) { return new Date(Z.jahr, 11, tag); }
   function wochentag(tag, kurz) {
     return datum(tag).toLocaleDateString("de-DE", { weekday: kurz ? "short" : "long" }).replace(".", "");
   }
-
-  function heute() {
-    var d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  function heuteTag() {
+    const h = Z.heute;
+    return h.getFullYear() === Z.jahr && h.getMonth() === 11 ? h.getDate() : null;
   }
+  function vorbei(tag) { return datum(tag) < Z.heute; }
 
-  function istHeute(tag) { return heute().getTime() === datum(tag).getTime(); }
+  function lehrerCode() { return lies("advent-lehrercode", sessionStorage); }
 
-  function erlaubt(tag) { return !SPERRE || heute() >= datum(tag); }
-
-  // Adventssonntage und Heiligabend bekommen rote Läden
-  function rot(tag) { return tag === 24 || datum(tag).getDay() === 0; }
-
-  function geoeffnet() {
-    try { return JSON.parse(localStorage.getItem(SPEICHER)) || []; }
-    catch (e) { return []; }
-  }
-
-  function merken(tag) {
-    var liste = geoeffnet();
-    if (liste.indexOf(tag) === -1) {
-      liste.push(tag);
-      try { localStorage.setItem(SPEICHER, JSON.stringify(liste)); } catch (e) { /* privat */ }
+  async function laden() {
+    const headers = {};
+    const lc = lehrerCode();
+    if (lc) headers["x-lehrer-code"] = lc;
+    try {
+      const r = await fetch(API, { headers, cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (j && j.jahr) Z.jahr = j.jahr;
+      if (j && j.heute) setzeHeute(j.heute);
+      if (r.ok && j && Array.isArray(j.fenster)) {
+        Z.modus = "live";
+        Z.codeNoetig = Boolean(j.codeNoetig);
+        Z.lehrer = Boolean(j.lehrer);
+        Z.fenster = {};
+        j.fenster.forEach((e) => { Z.fenster[e.nr] = e; });
+        if (lc && !j.lehrer) schreib("advent-lehrercode", null, sessionStorage);
+      } else {
+        Z.modus = "offline";
+        Z.grund = (j && j.fehler) || "Speichern ist hier nicht möglich: Die Seite läuft ohne Server.";
+      }
+    } catch (e) {
+      Z.modus = "offline";
+      Z.grund = "Speichern ist hier nicht möglich: Die Seite läuft ohne Server.";
     }
   }
 
-  var meldungTimer;
+  /* ---------- Geöffnete Fenster (pro Browser) ---------- */
+
+  function offenKey() { return "advent-" + Z.jahr + "-offen"; }
+  function offenListe() {
+    try { return JSON.parse(lies(offenKey())) || []; } catch (e) { return []; }
+  }
+  function istGeoeffnet(e) { return offenListe().indexOf(e.nr + ":" + e.datum) !== -1; }
+  function merken(e) {
+    const l = offenListe();
+    const k = e.nr + ":" + e.datum;
+    if (l.indexOf(k) === -1) { l.push(k); schreib(offenKey(), JSON.stringify(l)); }
+  }
+
+  function status(nr) {
+    const e = Z.fenster[nr];
+    if (!e) return "leer";
+    if (e.offen) return istGeoeffnet(e) ? "offen" : "bereit";
+    return Z.lehrer ? "vorschau" : "gesperrt";
+  }
+
+  /* ---------- Meldung ---------- */
+
+  let meldungTimer;
   function melden(text) {
-    var m = $("meldung");
+    const m = $("meldung");
     m.textContent = text;
     m.classList.add("meldung--sichtbar");
     clearTimeout(meldungTimer);
-    meldungTimer = setTimeout(function () { m.classList.remove("meldung--sichtbar"); }, 2600);
+    meldungTimer = setTimeout(() => m.classList.remove("meldung--sichtbar"), 3000);
   }
 
-  function gesperrtMelden(tag, el) {
-    melden("Noch etwas Geduld – dieses Fenster öffnet sich am " + tag + ". Dezember.");
-    if (el) {
-      el.classList.remove("wackeln");
-      void el.offsetWidth;
-      el.classList.add("wackeln");
-    }
+  function wackeln(el) {
+    if (!el) return;
+    el.classList.remove("wackeln");
+    void el.offsetWidth;
+    el.classList.add("wackeln");
   }
 
-  /* ---------- Kopfzeilen-Felder ---------- */
+  /* ---------- Kalenderraster ---------- */
 
-  document.querySelectorAll('[data-feld="jahr"]').forEach(function (el) { el.textContent = JAHR; });
-  if (!leer(daten.kurs)) {
-    document.querySelectorAll('[data-feld="kurs"]').forEach(function (el) { el.textContent = daten.kurs; });
-  }
+  const raster = $("raster");
+  const plaetze = {};
 
-  /* ---------- Fassade ---------- */
-
-  var raster = $("raster");
-  var offen = geoeffnet();
-  var plaetze = {};
-
-  REIHENFOLGE.forEach(function (tag) {
-    var t = tages(tag);
-    var li = document.createElement("li");
+  for (let nr = 1; nr <= ANZAHL; nr++) {
+    const li = document.createElement("li");
     li.className = "platz";
-    if (istHeute(tag)) li.classList.add("platz--heute");
-    if (rot(tag)) li.classList.add("platz--rot");
-    if (!erlaubt(tag)) li.classList.add("platz--gesperrt");
-    if (offen.indexOf(tag) !== -1 && erlaubt(tag)) li.classList.add("platz--offen");
+    li.dataset.nr = nr;
+    plaetze[nr] = li;
+    raster.appendChild(li);
+  }
 
-    var innen = '<span class="innen__tag">' + tag + "</span>" + PFEIL;
-    if (!leer(t.land) || !leer(t.name)) {
-      innen +=
-        (leer(t.land) ? "" : '<span class="innen__land">' + esc(t.land) + "</span>") +
-        (leer(t.name) ? "" : '<span class="innen__name">' + esc(t.name) + "</span>");
+  function kachel(nr, offenLassen) {
+    const li = plaetze[nr];
+    const e = Z.fenster[nr];
+    const s = status(nr);
+    const warOffen = li.classList.contains("platz--offen");
+    const ht = heuteTag();
+
+    const klassen = ["platz", e ? "platz--beschriftet" : "platz--leer"];
+    if (s === "offen" || (offenLassen && warOffen)) klassen.push("platz--offen");
+    if (s === "gesperrt") klassen.push("platz--gesperrt");
+    if (e && FESTE[e.datum]) klassen.push("platz--rot");
+    if (e && ht === e.datum) klassen.push("platz--heute");
+    if (Z.modus === "laden") klassen.push("platz--laedt");
+    li.className = klassen.join(" ");
+
+    let innen, nummer, label;
+    if (e) {
+      innen = '<span class="innen__tag">' + e.datum + ".</span>" + PFEIL +
+        '<span class="innen__land">' + esc(e.land) + "</span>" +
+        '<span class="innen__name">' + esc(e.name) + "</span>";
+      nummer = e.datum + (ht === e.datum ? "<small>Heute</small>" : "");
+      label = s === "gesperrt"
+        ? e.datum + ". Dezember, von " + e.name + ". Öffnet sich am " + e.datum + ". Dezember."
+        : e.datum + ". Dezember öffnen, von " + e.name;
     } else {
-      innen += '<span class="innen__leer">noch frei</span>';
+      innen = '<span class="innen__leer">Ihr Fenster?</span>';
+      nummer = Z.modus === "laden" ? "" : PLUS;
+      label = "Freies Fenster " + nr + " beschriften";
     }
 
     li.innerHTML =
-      '<button type="button" class="fenster" aria-label="' + tag + '. Dezember öffnen">' +
+      '<button type="button" class="fenster" aria-label="' + esc(label) + '">' +
         '<span class="innen" aria-hidden="true">' + innen + "</span>" +
-        '<span class="laden laden--l" aria-hidden="true"><span class="nummer">' + tag +
-          (istHeute(tag) ? "<small>Heute</small>" : "") + "</span></span>" +
+        '<span class="laden laden--l" aria-hidden="true"><span class="nummer">' + nummer + "</span></span>" +
         '<span class="laden laden--r" aria-hidden="true"></span>' +
+        (e ? SCHLEIFE : "") +
       "</button>";
+  }
 
-    li.querySelector(".fenster").addEventListener("click", function () { oeffnen(tag); });
-    plaetze[tag] = li;
-    raster.appendChild(li);
+  function alleKacheln() { for (let nr = 1; nr <= ANZAHL; nr++) kachel(nr); }
+
+  raster.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".fenster");
+    if (!btn) return;
+    klick(Number(btn.parentNode.dataset.nr));
   });
 
-  function tages(tag) { return tage[tag] || { tag: tag }; }
+  function klick(nr, vorDatum) {
+    if (Z.modus === "laden") return;
+    const li = plaetze[nr];
+    const e = Z.fenster[nr];
+    const s = status(nr);
 
-  function oeffnen(tag) {
-    var li = plaetze[tag];
-    if (!erlaubt(tag)) { gesperrtMelden(tag, li.querySelector(".fenster")); return; }
-
-    if (li.classList.contains("platz--offen")) { karteZeigen(tag); return; }
+    if (s === "leer") {
+      li.classList.add("platz--offen");
+      formular(nr, vorDatum);
+      return;
+    }
+    if (s === "gesperrt") {
+      melden("Noch etwas Geduld: Dieses Fenster öffnet sich am " + e.datum + ". Dezember.");
+      wackeln(li.querySelector(".fenster"));
+      return;
+    }
+    if (s === "offen") { karteZeigen(nr); return; }
 
     li.classList.add("platz--offen");
-    merken(tag);
-    var langsam = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(function () { karteZeigen(tag); }, langsam ? 700 : 0);
+    if (s === "bereit") merken(e);
+    setTimeout(() => karteZeigen(nr), LANGSAM ? 750 : 0);
   }
 
-  // Hinweis unter dem Kalender
-  (function () {
-    var h = $("hinweis");
-    var jetzt = heute();
-    var tagMs = 864e5;
-    if (jetzt < datum(1) && jetzt.getFullYear() === JAHR) {
-      var bis = Math.round((datum(1) - jetzt) / tagMs);
-      h.textContent = bis === 1
-        ? "Morgen ist der 1. Dezember – dann geht es los."
-        : "Noch " + bis + " Tage bis zum 1. Dezember.";
-    } else if (jetzt.getFullYear() === JAHR && jetzt.getMonth() === 11) {
-      var t = jetzt.getDate();
-      if (t < 24) {
-        var rest = 24 - t;
-        h.textContent = "Heute ist der " + t + ". Dezember. Noch " + rest + (rest === 1 ? " Tag" : " Tage") + " bis Heiligabend.";
-      } else if (t === 24) {
-        h.textContent = "Heiligabend. Frohe Weihnachten!";
-      } else {
-        h.textContent = "Frohe Weihnachten und einen guten Rutsch ins neue Jahr!";
-      }
-    } else {
-      h.textContent = "Klicken Sie auf ein Fenster, um es zu öffnen.";
+  /* ---------- Hinweis & Zähler ---------- */
+
+  function hinweis() {
+    const h = $("hinweis");
+    const jetzt = Z.heute;
+    const ht = heuteTag();
+    let t;
+    if (jetzt < datum(1) && jetzt.getFullYear() === Z.jahr) {
+      const bis = Math.round((datum(1) - jetzt) / 864e5);
+      t = bis === 1 ? "Morgen beginnt der Dezember." : "Noch " + bis + " Tage bis zum 1. Dezember.";
+    } else if (ht && ht < 24) {
+      const r = 24 - ht;
+      t = "Heute ist der " + ht + ". Dezember. Noch " + r + (r === 1 ? " Tag" : " Tage") + " bis Heiligabend.";
+    } else if (ht === 24) {
+      t = "Heiligabend. Frohe Weihnachten!";
+    } else if (ht && ht < 31) {
+      const r = 31 - ht;
+      t = "Frohe Weihnachten! Noch " + r + (r === 1 ? " Tag" : " Tage") + " bis Silvester.";
+    } else if (ht === 31) {
+      t = "Silvester. Einen guten Rutsch ins neue Jahr!";
+    } else if (jetzt > datum(31)) {
+      t = "Frohes neues Jahr!";
     }
-  })();
-
-  /* ---------- Plan „Wer schreibt wann?“ ---------- */
-
-  var plan = $("plan");
-  for (var d = 1; d <= 24; d++) {
-    (function (tag) {
-      var t = tages(tag);
-      var frei = leer(t.name);
-      var li = document.createElement("li");
-      li.className = "plan__eintrag" + (frei ? " plan__eintrag--frei" : "");
-      li.innerHTML =
-        '<button type="button" class="plan__knopf">' +
-          '<span class="plan__datum">' + tag + ".</span>" +
-          '<span class="plan__wt">' + esc(wochentag(tag, true)) + "</span>" +
-          '<span class="plan__name">' + (frei ? "noch frei" : esc(t.name)) + "</span>" +
-          '<span class="plan__land">' + esc(t.land || "") + "</span>" +
-        "</button>";
-      li.querySelector("button").addEventListener("click", function () {
-        if (!erlaubt(tag)) { gesperrtMelden(tag); return; }
-        plaetze[tag].classList.add("platz--offen");
-        merken(tag);
-        karteZeigen(tag);
-      });
-      plan.appendChild(li);
-    })(d);
+    const frei = ANZAHL - Object.keys(Z.fenster).length;
+    if (Z.modus === "live" && frei > 0) t = (t ? t + " " : "") + "Freie Fenster haben ein +.";
+    h.textContent = t || "";
   }
 
-  /* ---------- Karte ---------- */
-
-  var karte = $("karte");
-  var aktuell = 1;
-
-  function absaetze(text) {
-    return String(text).trim().split(/\n\s*\n/).map(function (p) {
-      return "<p>" + esc(p.trim()).replace(/\n/g, "<br>") + "</p>";
-    }).join("");
+  function zaehler() {
+    const n = Object.keys(Z.fenster).length;
+    $("zaehler").textContent = Z.modus === "live"
+      ? n + " von " + ANZAHL + " Fenstern beschriftet · je 2 pro Person"
+      : "Jede Person beschriftet zwei Fenster.";
   }
 
-  function karteZeigen(tag) {
-    aktuell = tag;
-    var t = tages(tag);
+  /* ---------- Monatsübersicht ---------- */
 
-    $("karte-tag").textContent = tag;
-    $("karte-wochentag").textContent = wochentag(tag);
-    karte.classList.toggle("karte--rot", rot(tag));
+  function monat() {
+    const proTag = {};
+    Object.values(Z.fenster).forEach((e) => { proTag[e.datum] = e; });
+    const ht = heuteTag();
+    const versatz = (datum(1).getDay() + 6) % 7;
+    const voll = Object.keys(Z.fenster).length >= ANZAHL;
 
-    var html = "";
-    var kicker = [];
-    if (!leer(t.land)) kicker.push("<b>" + esc(t.land) + "</b>");
-    if (!leer(t.name)) kicker.push("von " + esc(t.name));
-    if (kicker.length) html += '<p class="karte__kicker">' + kicker.join(" · ") + "</p>";
+    let html = '<div class="monat__kopf" aria-hidden="true">' +
+      ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((t) => "<span>" + t + "</span>").join("") +
+      '</div><div class="monat__tage">';
+    for (let i = 0; i < versatz; i++) html += '<span class="tag tag--leer"></span>';
 
-    if (leer(t.text)) {
-      html += '<h2 class="karte__titel" id="karte-titel">' + esc(leer(t.titel) ? "Bald hier" : t.titel) + "</h2>";
-      if (leer(t.name)) {
-        html += '<p class="karte__leer">Dieser Tag ist noch frei. Möchten Sie ihn übernehmen? ' +
-                "Sagen Sie Ihrer Kursleitung Bescheid.</p>";
+    for (let d = 1; d <= 31; d++) {
+      const e = proTag[d];
+      const frei = !e && Z.modus === "live" && !vorbei(d) && !voll;
+      const k = ["tag"];
+      if (e) k.push("tag--belegt");
+      if (frei) k.push("tag--frei");
+      if (ht === d) k.push("tag--heute");
+      if (vorbei(d)) k.push("tag--vorbei");
+
+      let inhalt = '<span class="tag__nr">' + d + "</span>";
+      if (FESTE[d]) inhalt += '<span class="tag__fest">' + FESTE[d] + "</span>";
+      if (e) inhalt += '<span class="tag__name">' + esc(e.name) + '</span><span class="tag__land">' + esc(e.land) + "</span>";
+
+      const titel = d + ". Dezember" + (e ? ": " + e.name + ", " + e.land : frei ? ": frei, jetzt beschriften" : "");
+      if (e || frei) {
+        html += '<button type="button" class="' + k.join(" ") + '" data-tag="' + d + '" aria-label="' + esc(titel) + '">' + inhalt + "</button>";
       } else {
-        html += '<p class="karte__leer">Hier erzählt bald <strong>' + esc(t.name) + "</strong>" +
-                (leer(t.land) ? "" : " aus " + esc(t.land)) +
-                ", wie man dort Weihnachten oder Neujahr feiert.</p>";
-      }
-    } else {
-      if (!leer(t.titel)) html += '<h2 class="karte__titel" id="karte-titel">' + esc(t.titel) + "</h2>";
-      else html += '<h2 class="karte__titel" id="karte-titel">' + tag + ". Dezember</h2>";
-
-      if (!leer(t.gruss)) {
-        html += '<div class="karte__gruss">' +
-          "<small>Festtagsgruß" + (leer(t.gruss_sprache) ? "" : " auf " + esc(t.gruss_sprache)) + "</small>" +
-          "<p>" + esc(t.gruss) + "</p></div>";
-      }
-      html += '<div class="karte__text">' + absaetze(t.text) + "</div>";
-      if (!leer(t.bild)) {
-        html += '<figure class="karte__bild"><img src="' + esc(t.bild) + '" alt="' +
-          esc(t.bild_text || t.titel || "") + '" loading="lazy">' +
-          (leer(t.bild_text) ? "" : "<figcaption>" + esc(t.bild_text) + "</figcaption>") +
-          "</figure>";
+        html += '<span class="' + k.join(" ") + '">' + inhalt + "</span>";
       }
     }
+    html += "</div>";
+    $("monat").innerHTML = html;
 
+    const liste = Object.values(Z.fenster).sort((a, b) => a.datum - b.datum);
+    $("monat-liste").innerHTML = liste.map((e) =>
+      "<li><b>" + e.datum + ".</b><span>" + esc(e.name) + "</span><small>" + esc(e.land) + "</small></li>").join("");
+  }
+
+  $("monat").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-tag]");
+    if (!b) return;
+    const d = Number(b.dataset.tag);
+    const e = Object.values(Z.fenster).find((x) => x.datum === d);
+    if (e) { klick(e.nr); return; }
+    for (let nr = 1; nr <= ANZAHL; nr++) {
+      if (!Z.fenster[nr]) { klick(nr, d); return; }
+    }
+  });
+
+  /* ---------- Karte (Dialog) ---------- */
+
+  const karte = $("karte");
+  let aktuell = null;      // nr der gezeigten Geschichte
+  let formNr = null;       // nr des Fensters, das gerade beschriftet wird
+
+  function datumsspalte(tag) {
+    $("karte-tag").textContent = tag ? tag : "?";
+    $("karte-wochentag").textContent = tag ? wochentag(tag) : "Tag wählen";
+    $("karte-fest").textContent = tag && FESTE[tag] ? FESTE[tag] : "";
+    karte.classList.toggle("karte--rot", Boolean(tag && FESTE[tag]));
+  }
+
+  function lesbar() {
+    return Object.values(Z.fenster).filter((e) => e.text != null).sort((a, b) => a.datum - b.datum);
+  }
+
+  function karteZeigen(nr) {
+    const e = Z.fenster[nr];
+    if (!e) return;
+    aktuell = nr;
+    formNr = null;
+    karte.classList.remove("karte--formular");
+    datumsspalte(e.datum);
+
+    let html = '<p class="karte__kicker"><b>' + esc(e.land) + "</b> · von " + esc(e.name) + "</p>";
+    if (!e.offen) html += '<p class="karte__vorschau">Vorschau für die Kursleitung · öffnet sich am ' + e.datum + ". Dezember</p>";
+    html += '<h2 class="karte__titel" id="karte-titel">' + esc(e.titel || e.datum + ". Dezember") + "</h2>";
+    if (e.gruss) {
+      html += '<div class="karte__gruss"><small>Festtagsgruß' + (e.gruss_sprache ? " auf " + esc(e.gruss_sprache) : "") +
+        "</small><p>" + esc(e.gruss) + "</p></div>";
+    }
+    html += '<div class="karte__text">' + absaetze(e.text || "") + "</div>";
     $("karte-text").innerHTML = html;
-    navSetzen();
+
+    const l = lesbar();
+    const i = l.findIndex((x) => x.nr === nr);
+    const vor = l[i - 1], nach = l[i + 1];
+    const zb = $("karte-zurueck"), wb = $("karte-weiter");
+    zb.hidden = !vor;
+    wb.hidden = !nach;
+    if (vor) { zb.innerHTML = PFEIL + vor.datum + ". Dezember"; zb.dataset.nr = vor.nr; }
+    if (nach) { wb.innerHTML = nach.datum + ". Dezember" + PFEIL; wb.dataset.nr = nach.nr; }
+    $("karte-loeschen").hidden = !Z.lehrer;
+    $("karte-nav").hidden = false;
 
     if (!karte.open) karte.showModal();
     karte.querySelector(".karte__inhalt").scrollTop = 0;
   }
 
-  function navSetzen() {
-    var zurueck = $("karte-zurueck");
-    var weiter = $("karte-weiter");
-    zurueck.hidden = aktuell <= 1;
-    zurueck.innerHTML = PFEIL + (aktuell - 1) + ". Dezember";
-    var naechster = aktuell + 1;
-    weiter.hidden = naechster > 24 || !erlaubt(naechster);
-    weiter.innerHTML = naechster + ". Dezember" + PFEIL;
+  function wechseln(nr) {
+    const e = Z.fenster[nr];
+    if (!e || e.text == null) return;
+    if (e.offen) { plaetze[nr].classList.add("platz--offen"); merken(e); }
+    karteZeigen(nr);
   }
 
-  function wechseln(tag) {
-    if (tag < 1 || tag > 24 || !erlaubt(tag)) return;
-    plaetze[tag].classList.add("platz--offen");
-    merken(tag);
-    karteZeigen(tag);
-  }
+  $("karte-zurueck").addEventListener("click", function () { wechseln(Number(this.dataset.nr)); });
+  $("karte-weiter").addEventListener("click", function () { wechseln(Number(this.dataset.nr)); });
+  $("karte-zu").addEventListener("click", () => karte.close());
 
-  $("karte-zurueck").addEventListener("click", function () { wechseln(aktuell - 1); });
-  $("karte-weiter").addEventListener("click", function () { wechseln(aktuell + 1); });
-  $("karte-zu").addEventListener("click", function () { karte.close(); });
-
-  // Klick auf den abgedunkelten Hintergrund schließt die Karte
-  karte.addEventListener("click", function (e) {
-    if (e.target !== karte) return;
-    var r = karte.getBoundingClientRect();
-    var drinnen = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!drinnen) karte.close();
+  karte.addEventListener("click", (ev) => {
+    if (ev.target !== karte) return;
+    const r = karte.getBoundingClientRect();
+    const drin = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    if (!drin) karte.close();
   });
 
-  karte.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowRight") wechseln(aktuell + 1);
-    if (e.key === "ArrowLeft") wechseln(aktuell - 1);
+  karte.addEventListener("keydown", (ev) => {
+    if (formNr != null) return;
+    if (ev.key === "ArrowRight" && !$("karte-weiter").hidden) $("karte-weiter").click();
+    if (ev.key === "ArrowLeft" && !$("karte-zurueck").hidden) $("karte-zurueck").click();
   });
 
-  karte.addEventListener("close", function () {
-    var btn = plaetze[aktuell] && plaetze[aktuell].querySelector(".fenster");
+  karte.addEventListener("close", () => {
+    const fokus = formNr || aktuell;
+    // Fenster ohne gemerkten Status wieder zuklappen (leere, Vorschau, gerade beschriftet)
+    for (let nr = 1; nr <= ANZAHL; nr++) {
+      if (status(nr) !== "offen") plaetze[nr].classList.remove("platz--offen");
+    }
+    formNr = null;
+    const btn = fokus && plaetze[fokus] && plaetze[fokus].querySelector(".fenster");
     if (btn) btn.focus({ preventScroll: true });
+  });
+
+  /* ---------- Formular: Fenster beschriften ---------- */
+
+  const ENTWURF = "advent-entwurf";
+  const FELDER = ["datum", "name", "land", "titel", "gruss", "gruss_sprache", "text"];
+
+  function freieTage() {
+    const belegt = {};
+    Object.values(Z.fenster).forEach((e) => { belegt[e.datum] = true; });
+    const tage = [];
+    for (let d = 1; d <= 31; d++) {
+      if (belegt[d]) continue;
+      if (vorbei(d) && !Z.lehrer) continue;
+      tage.push(d);
+    }
+    return tage;
+  }
+
+  function tagOptionen(sel, tage) {
+    sel.innerHTML = '<option value="">Bitte wählen</option>' + tage.map((d) =>
+      '<option value="' + d + '">' + wochentag(d, true) + ", " + d + ". Dezember" +
+      (FESTE[d] ? " · " + FESTE[d] : "") + "</option>").join("");
+  }
+
+  function formular(nr, vorDatum) {
+    formNr = nr;
+    aktuell = null;
+    karte.classList.add("karte--formular");
+    $("karte-nav").hidden = true;
+
+    const frag = $("vorlage-formular").content.cloneNode(true);
+    const f = frag.querySelector("form");
+    const sel = f.elements.datum;
+    const tage = freieTage();
+    tagOptionen(sel, tage);
+
+    const offline = f.querySelector(".formular__offline");
+    if (Z.modus !== "live") {
+      offline.hidden = false;
+      offline.textContent = Z.grund;
+      f.querySelector('[type="submit"]').disabled = true;
+    } else if (!tage.length) {
+      offline.hidden = false;
+      offline.textContent = "Alle Tage sind schon vergeben.";
+      f.querySelector('[type="submit"]').disabled = true;
+    }
+
+    f.querySelector(".feld--code").hidden = !(Z.codeNoetig && !Z.lehrer);
+    f.elements.code.value = lies("advent-kurscode") || "";
+
+    // Entwurf wiederherstellen
+    let entwurf = {};
+    try { entwurf = JSON.parse(lies(ENTWURF)) || {}; } catch (e) { /* leer */ }
+    FELDER.forEach((k) => { if (entwurf[k] != null && k !== "datum") f.elements[k].value = entwurf[k]; });
+    const wunsch = vorDatum || Number(entwurf.datum);
+    if (wunsch && tage.indexOf(wunsch) !== -1) sel.value = String(wunsch);
+
+    const zaehlen = () => {
+      const n = woerter(f.elements.text.value);
+      const w = f.querySelector(".woerter");
+      w.textContent = n + (n === 1 ? " Wort" : " Wörter") + " · Ziel: 80 bis 150";
+      w.classList.toggle("woerter--ok", n >= 80 && n <= 150);
+    };
+    zaehlen();
+    datumsspalte(Number(sel.value) || null);
+
+    f.addEventListener("input", (ev) => {
+      if (ev.target.name === "text") zaehlen();
+      if (ev.target.name === "code") return;
+      const d = {};
+      FELDER.forEach((k) => { d[k] = f.elements[k].value; });
+      schreib(ENTWURF, JSON.stringify(d));
+    });
+    sel.addEventListener("change", () => datumsspalte(Number(sel.value) || null));
+
+    f.querySelector("[data-abbrechen]").addEventListener("click", () => karte.close());
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); speichern(f, nr); });
+
+    const ziel = $("karte-text");
+    ziel.innerHTML = "";
+    ziel.appendChild(frag);
+    if (!karte.open) karte.showModal();
+    karte.querySelector(".karte__inhalt").scrollTop = 0;
+  }
+
+  async function speichern(f, nr) {
+    const fehler = f.querySelector(".formular__fehler");
+    const knopf = f.querySelector('[type="submit"]');
+    const w = {};
+    FELDER.forEach((k) => { w[k] = f.elements[k].value.trim(); });
+    w.code = f.elements.code.value.trim();
+
+    const fehlt = !w.datum ? "Bitte einen Tag wählen." :
+      !w.name ? "Bitte Ihren Vornamen eintragen." :
+      !w.land ? "Bitte Ihr Land eintragen." :
+      !w.titel ? "Bitte eine Überschrift eintragen." :
+      w.text.length < 20 ? "Der Text ist noch zu kurz." :
+      (Z.codeNoetig && !Z.lehrer && !w.code) ? "Bitte den Kurscode eintragen." : "";
+    if (fehlt) { fehler.textContent = fehlt; return; }
+
+    fehler.textContent = "";
+    knopf.disabled = true;
+    knopf.textContent = "Wird gespeichert …";
+
+    const headers = { "Content-Type": "application/json" };
+    if (lehrerCode()) headers["x-lehrer-code"] = lehrerCode();
+
+    let geklappt = false;
+    try {
+      const r = await fetch(API, {
+        method: "POST", headers,
+        body: JSON.stringify({
+          nr: nr, datum: Number(w.datum), name: w.name, land: w.land, titel: w.titel,
+          gruss: w.gruss, gruss_sprache: w.gruss_sprache, text: w.text, code: w.code
+        })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        fehler.textContent = j.fehler || "Speichern hat nicht geklappt. Bitte noch einmal versuchen.";
+        if (r.status === 409) {
+          await laden();
+          allesZeichnen(false);
+          tagOptionen(f.elements.datum, freieTage());
+          datumsspalte(Number(f.elements.datum.value) || null);
+        }
+        return;
+      }
+      geklappt = true;
+      if (w.code) schreib("advent-kurscode", w.code);
+      schreib(ENTWURF, null);
+      await laden();
+      if (!Z.fenster[nr]) Z.fenster[nr] = j.fenster;
+      kachel(nr, true);
+      allesZeichnen(false);
+      karte.close();
+      melden("Gespeichert! Ihr Fenster öffnet sich am " + Number(w.datum) + ". Dezember.");
+    } catch (e) {
+      fehler.textContent = "Keine Verbindung. Bitte noch einmal versuchen.";
+    } finally {
+      if (!geklappt) {
+        knopf.disabled = false;
+        knopf.textContent = "Speichern und schließen";
+      }
+    }
+  }
+
+  /* ---------- Kursleitung ---------- */
+
+  const anmelden = $("anmelden");
+
+  $("anmelden-knopf").addEventListener("click", () => {
+    if (Z.lehrer) { melden("Sie sind schon als Kursleitung angemeldet."); return; }
+    $("anmelden-fehler").textContent = "";
+    $("anmelden-form").reset();
+    anmelden.showModal();
+  });
+  $("anmelden-abbrechen").addEventListener("click", () => anmelden.close());
+
+  $("anmelden-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const code = ev.target.elements.code.value.trim();
+    if (!code) return;
+    schreib("advent-lehrercode", code, sessionStorage);
+    await laden();
+    if (Z.lehrer) {
+      anmelden.close();
+      allesZeichnen(true);
+      melden("Angemeldet. Sie sehen jetzt alle Texte.");
+    } else {
+      schreib("advent-lehrercode", null, sessionStorage);
+      $("anmelden-fehler").textContent = Z.modus === "live" ? "Der Lehrercode stimmt nicht." : Z.grund;
+    }
+  });
+
+  $("abmelden").addEventListener("click", async () => {
+    schreib("advent-lehrercode", null, sessionStorage);
+    await laden();
+    allesZeichnen(true);
+    melden("Abgemeldet.");
+  });
+
+  $("sicherung").addEventListener("click", () => {
+    const daten = Object.values(Z.fenster).sort((a, b) => a.datum - b.datum);
+    const blob = new Blob([JSON.stringify({ jahr: Z.jahr, fenster: daten }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "adventskalender-" + Z.jahr + ".json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  });
+
+  $("karte-loeschen").addEventListener("click", async () => {
+    const e = Z.fenster[aktuell];
+    if (!e) return;
+    if (!confirm("Eintrag von " + e.name + " (" + e.datum + ". Dezember) wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
+    const r = await fetch(API + "?nr=" + e.nr, { method: "DELETE", headers: { "x-lehrer-code": lehrerCode() || "" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { melden(j.fehler || "Löschen hat nicht geklappt."); return; }
+    karte.close();
+    await laden();
+    allesZeichnen(true);
+    melden("Eintrag gelöscht. Das Fenster ist wieder frei.");
   });
 
   /* ---------- Zurücksetzen ---------- */
 
-  $("zuruecksetzen").addEventListener("click", function () {
-    try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ }
-    Object.keys(plaetze).forEach(function (k) { plaetze[k].classList.remove("platz--offen"); });
+  $("zuruecksetzen").addEventListener("click", () => {
+    schreib(offenKey(), null);
+    Object.values(plaetze).forEach((li) => li.classList.remove("platz--offen"));
     melden("Alle Fenster sind wieder geschlossen.");
   });
+
+  /* ---------- Girlande ---------- */
+
+  let girlandenBreite = 0;
+  function girlande() {
+    const box = $("girlande");
+    const W = document.documentElement.clientWidth;
+    if (W === girlandenBreite) return;
+    girlandenBreite = W;
+
+    const klein = W < 600;
+    const spannen = Math.max(3, Math.round(W / (klein ? 120 : 180)));
+    const S = W / spannen;
+    const durch = klein ? 18 : 26;
+    const proSpanne = klein ? 3 : 4;
+    const FARBEN = ["#E23B4B", "#F4BE4F", "#36A46B", "#4EA6E0"];
+    const gross = klein ? 1.05 : 1.3;
+
+    let draht = "";
+    let lampen = "";
+    let n = 0;
+    for (let i = 0; i < spannen; i++) {
+      const x0 = i * S, x1 = (i + 1) * S, cx = x0 + S / 2, cy = durch * 2;
+      draht += "M" + x0.toFixed(1) + " 0Q" + cx.toFixed(1) + " " + cy + " " + x1.toFixed(1) + " 0";
+      for (let j = 0; j < proSpanne; j++) {
+        const t = (j + 0.5) / proSpanne;
+        const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1;
+        const y = 2 * (1 - t) * t * cy;
+        const dx = 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx);
+        const dy = 2 * (1 - t) * cy - 2 * t * cy;
+        const w = Math.atan2(dy, dx) * 180 / Math.PI * 0.55;
+        const farbe = FARBEN[n % FARBEN.length];
+        const dauer = (2.2 + ((n * 7) % 5) * 0.35).toFixed(2);
+        const verz = (-((n * 13) % 17) * 0.23).toFixed(2);
+        lampen +=
+          '<g transform="translate(' + x.toFixed(1) + " " + (y - 1).toFixed(1) + ") rotate(" + w.toFixed(1) + ") scale(" + gross + ')">' +
+            '<g class="lampe" style="--d:' + dauer + "s;--v:" + verz + 's">' +
+              '<circle class="lampe__schein" cy="12" r="9" fill="' + farbe + '" filter="url(#schein)"/>' +
+              '<path class="lampe__glas" fill="' + farbe + '" d="M0 3.5C4.6 3.5 5 9 4.4 12.5 3.8 16 1.8 18 0 18-1.8 18-3.8 16-4.4 12.5-5 9-4.6 3.5 0 3.5Z"/>' +
+              '<ellipse class="lampe__licht" cx="-1.6" cy="9" rx="1" ry="2.4"/>' +
+            "</g>" +
+            '<rect class="lampe__fassung" x="-2.6" y="-0.5" width="5.2" height="5" rx="1"/>' +
+          "</g>";
+        n++;
+      }
+    }
+    const H = durch + 34;
+    box.innerHTML =
+      '<svg width="' + W + '" height="' + H + '" viewBox="0 -2 ' + W + " " + H + '">' +
+        '<defs><filter id="schein" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3.5"/></filter></defs>' +
+        '<path class="girlande__draht" d="' + draht + '"/>' + lampen +
+      "</svg>";
+  }
+
+  let groesseTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(groesseTimer);
+    groesseTimer = setTimeout(girlande, 150);
+  });
+
+  /* ---------- Alles zeichnen ---------- */
+
+  function allesZeichnen(kacheln) {
+    document.querySelectorAll('[data-feld="jahr"]').forEach((el) => { el.textContent = Z.jahr; });
+    if (kacheln) alleKacheln();
+    hinweis();
+    zaehler();
+    monat();
+    $("admin-leiste").hidden = !Z.lehrer;
+  }
+
+  girlande();
+  alleKacheln();
+  allesZeichnen(false);
+
+  laden().then(() => allesZeichnen(true));
+
+  // Neue Einträge der anderen nachladen, solange kein Dialog offen ist
+  async function auffrischen() {
+    if (document.hidden || karte.open || anmelden.open) return;
+    await laden();
+    if (!karte.open) allesZeichnen(true);
+  }
+  setInterval(auffrischen, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) auffrischen(); });
 })();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adventskalender · Weihnachten in aller Welt</title>
-  <meta name="description" content="Adventskalender unseres Deutschkurses: 24 Fenster, 24 Geschichten über Weihnachten und Neujahr in aller Welt.">
+  <meta name="description" content="Adventskalender unseres Deutschkurses: 24 Fenster für den ganzen Dezember. Jede Person erzählt, wie man in ihrem Land Weihnachten oder Neujahr feiert.">
   <meta name="theme-color" content="#1D4636">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,20 +22,34 @@
       <nav class="kopf__nav" aria-label="Seitennavigation">
         <a href="#kalender">Kalender</a>
         <a href="#plan-titel">Wer schreibt wann?</a>
-        <a href="#mitmachen">Mitmachen</a>
+        <a href="#mitmachen">So geht’s</a>
       </nav>
     </div>
   </header>
 
+  <div class="admin-leiste" id="admin-leiste" hidden>
+    <div class="admin-leiste__inner">
+      <span>Kursleitung: alle Texte sichtbar</span>
+      <button type="button" class="link-knopf" id="sicherung">Sicherung herunterladen</button>
+      <button type="button" class="link-knopf" id="abmelden">Abmelden</button>
+    </div>
+  </div>
+
   <main>
     <section class="intro">
+      <div class="girlande" id="girlande" aria-hidden="true"></div>
+      <div class="kugeln" aria-hidden="true">
+        <svg class="kugel kugel--1" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="162"/><rect x="25" y="158" width="10" height="8" rx="1.5"/><circle cx="30" cy="190" r="24"/><ellipse cx="21" cy="180" rx="6" ry="9" transform="rotate(30 21 180)"/></svg>
+        <svg class="kugel kugel--2" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="92"/><rect x="25.5" y="88" width="9" height="7" rx="1.5"/><circle cx="30" cy="114" r="18"/><ellipse cx="23.5" cy="106" rx="4.5" ry="7" transform="rotate(30 23.5 106)"/></svg>
+        <svg class="kugel kugel--3" viewBox="0 0 60 220"><line x1="30" y1="0" x2="30" y2="128"/><rect x="25" y="124" width="10" height="8" rx="1.5"/><circle cx="30" cy="153" r="21"/><ellipse cx="22" cy="144" rx="5" ry="8" transform="rotate(30 22 144)"/></svg>
+      </div>
       <div class="intro__inner">
-        <span class="wasserzeichen" aria-hidden="true">Advent</span>
-        <p class="kicker">Dezember <span data-feld="jahr">2026</span></p>
+        <p class="kicker">Adventskalender · Dezember <span data-feld="jahr">2026</span></p>
         <h1 class="titel">Weihnachten<br>in aller Welt</h1>
         <p class="lead">
-          24 Fenster, 24 Geschichten. Jeden Tag im Dezember erzählt jemand aus
-          unserem Kurs, wie man in seinem Land Weihnachten oder Neujahr feiert.
+          24 Fenster für den ganzen Dezember. Alle aus unserem Kurs beschriften
+          zwei Fenster und erzählen, wie man in ihrem Land Weihnachten oder
+          Neujahr feiert. Jedes Fenster öffnet sich erst an seinem Tag.
         </p>
       </div>
     </section>
@@ -48,39 +62,34 @@
     <section class="plan" aria-labelledby="plan-titel">
       <div class="abschnitt__kopf">
         <h2 id="plan-titel">Wer schreibt wann?</h2>
-        <p>Jeder Tag gehört einer Person aus dem Kurs.</p>
+        <p id="zaehler"></p>
       </div>
-      <ol class="plan__liste" id="plan"></ol>
+      <div class="monat" id="monat"></div>
+      <ol class="monat__liste" id="monat-liste"></ol>
     </section>
 
     <section class="mitmachen" id="mitmachen" aria-labelledby="mitmachen-titel">
       <div class="mitmachen__inner">
         <div class="mitmachen__text">
-          <h2 id="mitmachen-titel">Mitmachen</h2>
-          <p>Ein Tag ist noch frei? Sagen Sie Ihrer Kursleitung Bescheid und erzählen Sie, wie man bei Ihnen feiert.</p>
+          <h2 id="mitmachen-titel">So geht’s</h2>
+          <p>Jede Person beschriftet zwei Fenster. Den Kurscode bekommen Sie von Ihrer Kursleitung.</p>
         </div>
-        <dl class="mitmachen__liste">
-          <div>
-            <dt>Thema</dt>
-            <dd>Weihnachten oder Neujahr in Ihrem Land: Was isst man, was schenkt man, was singt man?</dd>
-          </div>
-          <div>
-            <dt>Länge</dt>
-            <dd>80 bis 150 Wörter auf Deutsch. Ein Foto ist willkommen.</dd>
-          </div>
-          <div>
-            <dt>Gruß</dt>
-            <dd>Wie sagt man „Frohe Weihnachten“ in Ihrer Sprache?</dd>
-          </div>
-        </dl>
+        <ol class="schritte">
+          <li><b>Fenster wählen</b><span>Klicken Sie auf ein freies Fenster. Freie Fenster haben ein&nbsp;+.</span></li>
+          <li><b>Schreiben</b><span>Tag wählen, dann 80 bis 150 Wörter auf Deutsch: Was isst man, was schenkt man, was singt man? Und wie sagt man „Frohe Weihnachten“ in Ihrer Sprache?</span></li>
+          <li><b>Warten</b><span>Das Fenster schließt sich mit einer Schleife und öffnet sich für alle an Ihrem Tag.</span></li>
+        </ol>
       </div>
     </section>
   </main>
 
   <footer class="fuss">
     <div class="fuss__inner">
-      <span><span data-feld="kurs">Deutschkurs</span> · Advent <span data-feld="jahr">2026</span></span>
-      <button type="button" class="link-knopf" id="zuruecksetzen">Alle Fenster schließen</button>
+      <span>Frohe Weihnachten und einen guten Rutsch! · <span data-feld="kurs">Deutschkurs</span></span>
+      <span class="fuss__links">
+        <button type="button" class="link-knopf" id="zuruecksetzen">Fenster wieder schließen</button>
+        <button type="button" class="link-knopf" id="anmelden-knopf">Kursleitung</button>
+      </span>
     </div>
   </footer>
 
@@ -88,21 +97,65 @@
     <div class="karte__datum">
       <span class="karte__tag" id="karte-tag">1</span>
       <span class="karte__monat">Dezember</span>
-      <span class="karte__wochentag" id="karte-wochentag">Dienstag</span>
+      <span class="karte__wochentag" id="karte-wochentag"></span>
+      <span class="karte__fest" id="karte-fest"></span>
     </div>
     <button type="button" class="karte__zu" id="karte-zu" aria-label="Schließen"></button>
     <div class="karte__inhalt">
       <div id="karte-text" tabindex="-1" autofocus></div>
-      <nav class="karte__nav" aria-label="Weitere Tage">
+      <nav class="karte__nav" id="karte-nav" aria-label="Weitere Fenster">
         <button type="button" class="link-knopf" id="karte-zurueck"></button>
+        <button type="button" class="link-knopf link-knopf--gefahr" id="karte-loeschen" hidden>Eintrag löschen</button>
         <button type="button" class="link-knopf" id="karte-weiter"></button>
       </nav>
     </div>
   </dialog>
 
+  <dialog class="mini" id="anmelden" aria-labelledby="anmelden-titel">
+    <form method="dialog" id="anmelden-form">
+      <h2 id="anmelden-titel">Kursleitung</h2>
+      <p>Mit dem Lehrercode sehen Sie alle Texte schon vor ihrem Tag und können Einträge löschen.</p>
+      <label class="feld"><span>Lehrercode</span><input type="password" name="code" autocomplete="current-password" required></label>
+      <p class="formular__fehler" id="anmelden-fehler" role="alert"></p>
+      <div class="formular__aktionen">
+        <button type="submit" class="knopf knopf--voll" value="ok">Anmelden</button>
+        <button type="button" class="link-knopf" id="anmelden-abbrechen">Abbrechen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="vorlage-formular">
+    <form class="formular" novalidate>
+      <p class="karte__kicker">Freies Fenster</p>
+      <h2 class="karte__titel" id="karte-titel">Ihr Fenster beschriften</h2>
+      <p class="formular__offline" hidden></p>
+      <div class="felder">
+        <label class="feld breit"><span>Tag im Dezember</span>
+          <select name="datum" required></select>
+          <small>An diesem Tag öffnet sich Ihr Fenster für alle.</small>
+        </label>
+        <label class="feld"><span>Vorname</span><input name="name" maxlength="40" autocomplete="given-name" required></label>
+        <label class="feld"><span>Land</span><input name="land" maxlength="40" required placeholder="z. B. Brasilien"></label>
+        <label class="feld breit"><span>Überschrift</span><input name="titel" maxlength="90" required placeholder="z. B. Weihnachten am Strand"></label>
+        <label class="feld"><span>Gruß in Ihrer Sprache</span><input name="gruss" maxlength="80" placeholder="z. B. Feliz Natal!"></label>
+        <label class="feld"><span>Sprache</span><input name="gruss_sprache" maxlength="30" placeholder="z. B. Portugiesisch"></label>
+        <label class="feld breit"><span>Ihr Text</span>
+          <textarea name="text" rows="8" maxlength="2500" required placeholder="Wie feiert man bei Ihnen Weihnachten oder Neujahr? Was isst man, was schenkt man, was singt man?"></textarea>
+          <small class="woerter">0 Wörter · Ziel: 80 bis 150</small>
+        </label>
+        <label class="feld feld--code" hidden><span>Kurscode</span><input name="code" autocomplete="off" required></label>
+      </div>
+      <p class="formular__hinweis">Nach dem Speichern bleibt das Fenster bis zu Ihrem Tag geschlossen. Ändern kann es danach nur die Kursleitung.</p>
+      <p class="formular__fehler" role="alert"></p>
+      <div class="formular__aktionen">
+        <button type="submit" class="knopf knopf--voll">Speichern und schließen</button>
+        <button type="button" class="link-knopf" data-abbrechen>Abbrechen</button>
+      </div>
+    </form>
+  </template>
+
   <div class="meldung" id="meldung" role="status" aria-live="polite"></div>
 
-  <script src="inhalte.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
