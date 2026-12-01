@@ -6,6 +6,12 @@
    POST    Ein freies Fenster beschriften (Kurscode nötig, falls gesetzt).
    DELETE  ?nr=5  Eintrag löschen (nur mit Lehrercode).
 
+   Fotos (freiwillig) liegen getrennt von den Einträgen, damit die Texte
+   nie angefasst werden:
+     GET     ?bild=5&v=…   das Foto auf den Fensterläden
+     PUT     ?nr=5         Foto hinzufügen/ersetzen (nur mit Lehrercode)
+     DELETE  ?nr=5&nur=bild  nur das Foto entfernen (nur mit Lehrercode)
+
    Speicher: Upstash Redis (über den Vercel Marketplace verbinden).
    Umgebungsvariablen:
      KV_REST_API_URL / KV_REST_API_TOKEN      (oder UPSTASH_REDIS_REST_URL /
@@ -22,6 +28,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 const ANZAHL = 24;
 const MAX_PRO_PERSON = 2;
 const GRENZEN = { name: 40, land: 40, titel: 90, gruss: 80, gruss_sprache: 30, text: 2500 };
+const MAX_BILD = 700000; // Zeichen der Data-URL, etwa 500 KB Bild
+const BILD_MUSTER = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 /* ---------- Speicher ---------- */
 
@@ -48,6 +56,7 @@ const redisSpeicher = {
   },
   async hole(key, feld) { return redis("HGET", key, feld); },
   async setzeWennFrei(key, feld, wert) { return (await redis("HSETNX", key, feld, wert)) === 1; },
+  async setze(key, feld, wert) { await redis("HSET", key, feld, wert); },
   async entferne(key, feld) { await redis("HDEL", key, feld); }
 };
 
@@ -71,6 +80,12 @@ const lokalSpeicher = {
     d[key][feld] = wert;
     lokalSichern();
     return true;
+  },
+  async setze(key, feld, wert) {
+    const d = lokalLaden();
+    d[key] = d[key] || {};
+    d[key][feld] = wert;
+    lokalSichern();
   },
   async entferne(key, feld) {
     const d = lokalLaden();
@@ -127,7 +142,7 @@ async function koerper(req) {
   let s = "";
   for await (const teil of req) {
     s += teil;
-    if (s.length > 20000) throw new Error("zu groß");
+    if (s.length > 1000000) throw new Error("zu groß");
   }
   return s ? JSON.parse(s) : {};
 }
@@ -136,9 +151,10 @@ function sauber(wert, max) {
   return String(wert == null ? "" : wert).replace(/\r\n?/g, "\n").trim().slice(0, max);
 }
 
-function oeffentlich(e, heute, jahr, alles) {
+function oeffentlich(e, heute, jahr, alles, bildVer) {
   const offen = heute >= iso(jahr, e.datum);
   const aus = { nr: e.nr, datum: e.datum, name: e.name, land: e.land, offen };
+  if (bildVer) aus.bild = bildVer;
   if (offen || alles) {
     aus.titel = e.titel;
     aus.gruss = e.gruss;
@@ -156,6 +172,16 @@ export default async function handler(req, res) {
   const jahr = kalenderJahr(heute);
   const KEY = "advent:" + jahr + ":fenster";
   const KEY_DATEN = "advent:" + jahr + ":daten";
+  const KEY_BILDER = "advent:" + jahr + ":bilder";
+  const KEY_BILDVER = "advent:" + jahr + ":bildver";
+  const q = new URL(req.url, "http://x").searchParams;
+
+  // Nummer eines Fensters aus der Anfrage, sonst null
+  const fensterNr = (wert) => {
+    const n = Number(wert);
+    return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? String(n) : null;
+  };
+  const bildPruefen = (bild) => typeof bild === "string" && bild.length <= MAX_BILD && BILD_MUSTER.test(bild);
 
   if (!db) {
     return senden(res, 503, {
@@ -165,12 +191,32 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (req.method === "GET" && q.has("bild")) {
+      const nr = fensterNr(q.get("bild"));
+      const daten = nr && (await db.hole(KEY_BILDER, nr));
+      const m = daten && /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(daten);
+      if (!m) {
+        res.statusCode = 404;
+        res.setHeader("Cache-Control", "no-store");
+        return res.end();
+      }
+      const bytes = Buffer.from(m[2], "base64");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", m[1]);
+      res.setHeader("Content-Length", bytes.length);
+      res.setHeader("Cache-Control", q.has("v")
+        ? "public, max-age=31536000, s-maxage=31536000, immutable"
+        : "public, max-age=60");
+      return res.end(bytes);
+    }
+
     if (req.method === "GET") {
       const lehrer = istLehrer(req);
       const roh = await db.alle(KEY);
+      const bildVer = await db.alle(KEY_BILDVER);
       const fenster = Object.values(roh)
         .map((s) => JSON.parse(s))
-        .map((e) => oeffentlich(e, heute, jahr, lehrer))
+        .map((e) => oeffentlich(e, heute, jahr, lehrer, bildVer[String(e.nr)]))
         .sort((a, b) => a.nr - b.nr);
       return senden(res, 200, {
         jahr, heute, anzahl: ANZAHL, maxProPerson: MAX_PRO_PERSON,
@@ -202,6 +248,12 @@ export default async function handler(req, res) {
       if (e.text.length < 20) return senden(res, 400, { fehler: "Der Text ist noch zu kurz." });
       e.erstellt = new Date().toISOString();
 
+      // Foto (freiwillig) vorab prüfen, damit nichts halb gespeichert wird
+      const bild = b.bild ? String(b.bild) : null;
+      if (bild && !bildPruefen(bild)) {
+        return senden(res, 400, { fehler: "Das Foto lässt sich nicht verwenden. Bitte ein anderes Bild (JPG oder PNG) wählen." });
+      }
+
       // Höchstens zwei Fenster pro Person
       const vorhanden = Object.values(await db.alle(KEY)).map((s) => JSON.parse(s));
       const schluessel = e.name.toLocaleLowerCase("de");
@@ -218,21 +270,57 @@ export default async function handler(req, res) {
         await db.entferne(KEY_DATEN, String(datum));
         return senden(res, 409, { fehler: "Dieses Fenster hat gerade jemand anderes beschriftet. Bitte ein anderes wählen." });
       }
-      return senden(res, 201, { ok: true, fenster: oeffentlich(e, heute, jahr, false) });
+
+      // Das Foto kommt getrennt dazu; klappt das nicht, bleibt der Text trotzdem gespeichert
+      let ver = null, bildFehler = false;
+      if (bild) {
+        try {
+          ver = Date.now().toString(36);
+          await db.setze(KEY_BILDER, String(nr), bild);
+          await db.setze(KEY_BILDVER, String(nr), ver);
+        } catch (err) {
+          console.error(err);
+          ver = null;
+          bildFehler = true;
+        }
+      }
+      return senden(res, 201, { ok: true, bildFehler, fenster: oeffentlich(e, heute, jahr, false, ver) });
+    }
+
+    if (req.method === "PUT") {
+      // Kursleitung: Foto zu einem vorhandenen Eintrag hinzufügen oder ersetzen.
+      // Der Eintrag selbst (Text, Name, Datum) wird dabei nicht verändert.
+      if (!istLehrer(req)) return senden(res, 403, { fehler: "Nur für die Kursleitung." });
+      const nr = fensterNr(q.get("nr"));
+      if (!nr || !(await db.hole(KEY, nr))) return senden(res, 404, { fehler: "Dieses Fenster ist leer." });
+      const b = await koerper(req);
+      if (!bildPruefen(b.bild)) return senden(res, 400, { fehler: "Das Foto lässt sich nicht verwenden. Bitte ein anderes Bild (JPG oder PNG) wählen." });
+      const ver = Date.now().toString(36);
+      await db.setze(KEY_BILDER, nr, b.bild);
+      await db.setze(KEY_BILDVER, nr, ver);
+      return senden(res, 200, { ok: true, bild: ver });
     }
 
     if (req.method === "DELETE") {
       if (!istLehrer(req)) return senden(res, 403, { fehler: "Nur für die Kursleitung." });
-      const nr = new URL(req.url, "http://x").searchParams.get("nr");
-      const roh = await db.hole(KEY, String(nr));
+      const nr = fensterNr(q.get("nr"));
+      if (nr && q.get("nur") === "bild") {
+        // Nur das Foto entfernen, der Eintrag bleibt
+        await db.entferne(KEY_BILDVER, nr);
+        await db.entferne(KEY_BILDER, nr);
+        return senden(res, 200, { ok: true });
+      }
+      const roh = nr && (await db.hole(KEY, nr));
       if (!roh) return senden(res, 404, { fehler: "Dieses Fenster ist leer." });
       const e = JSON.parse(roh);
-      await db.entferne(KEY, String(nr));
-      if ((await db.hole(KEY_DATEN, String(e.datum))) === String(nr)) await db.entferne(KEY_DATEN, String(e.datum));
+      await db.entferne(KEY, nr);
+      if ((await db.hole(KEY_DATEN, String(e.datum))) === nr) await db.entferne(KEY_DATEN, String(e.datum));
+      await db.entferne(KEY_BILDVER, nr);
+      await db.entferne(KEY_BILDER, nr);
       return senden(res, 200, { ok: true });
     }
 
-    res.setHeader("Allow", "GET, POST, DELETE");
+    res.setHeader("Allow", "GET, POST, PUT, DELETE");
     return senden(res, 405, { fehler: "Methode nicht erlaubt." });
   } catch (err) {
     console.error(err);

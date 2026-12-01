@@ -169,6 +169,20 @@
           <textarea name="text" rows="8" maxlength="2500" required placeholder="Wie feiert man bei Ihnen Weihnachten oder Neujahr? Was isst man, was schenkt man, was singt man?"></textarea>
           <small class="woerter">0 Wörter · Ziel: 80 bis 150</small>
         </label>
+        <div class="feld breit foto">
+          <span>Foto (freiwillig)</span>
+          <div class="foto__zeile">
+            <div class="foto__tuer" aria-hidden="true"><span class="foto__bild"></span></div>
+            <div class="foto__steuer">
+              <label class="knopf foto__waehlen">
+                <span class="foto__waehlen-text">Foto auswählen</span>
+                <input type="file" name="foto" accept="image/*" hidden>
+              </label>
+              <button type="button" class="link-knopf foto__weg" hidden>Foto entfernen</button>
+              <small class="foto__hinweis">Das Foto erscheint auf den Fensterläden Ihres Fensters. Alle sehen es schon vor Ihrem Tag.</small>
+            </div>
+          </div>
+        </div>
         <label class="feld feld--code" hidden><span>Kurscode</span><input name="code" autocomplete="off" required></label>
       </div>
       <p class="formular__hinweis">Nach dem Speichern bleibt das Fenster bis zu Ihrem Tag geschlossen. Ändern kann es danach nur die Kursleitung.</p>

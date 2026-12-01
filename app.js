@@ -80,6 +80,43 @@
 
   function lehrerCode() { return lies("advent-lehrercode", sessionStorage); }
 
+  /* ---------- Fotos (freiwillig) ---------- */
+
+  function fotoUrl(e) { return API + "?bild=" + e.nr + "&v=" + encodeURIComponent(e.bild); }
+
+  // Foto im Browser verkleinern (max. 1000 px, JPEG), damit es klein und schnell bleibt
+  async function fotoVerkleinern(datei) {
+    if (!datei || !/^image\//.test(datei.type)) throw new Error("Bitte eine Bilddatei wählen (JPG oder PNG).");
+    const url = URL.createObjectURL(datei);
+    try {
+      const bild = await new Promise((ok, nein) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = () => nein(new Error("Dieses Bild kann der Browser nicht öffnen. Bitte ein JPG oder PNG wählen."));
+        i.src = url;
+      });
+      let max = 1000, guete = 0.82, daten = "";
+      for (let versuch = 0; versuch < 6; versuch++) {
+        const f = Math.min(1, max / Math.max(bild.naturalWidth, bild.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(bild.naturalWidth * f));
+        c.height = Math.max(1, Math.round(bild.naturalHeight * f));
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(bild, 0, 0, c.width, c.height);
+        daten = c.toDataURL("image/jpeg", guete);
+        if (daten.length < 600000) return daten;
+        max = Math.round(max * 0.8);
+        guete = Math.max(0.5, guete - 0.08);
+      }
+      if (daten.length < 700000) return daten;
+      throw new Error("Das Foto ist leider zu groß.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function laden() {
     const headers = {};
     const lc = lehrerCode();
@@ -170,7 +207,11 @@
     if (e && FESTE[e.datum]) klassen.push("platz--rot");
     if (e && ht === e.datum) klassen.push("platz--heute");
     if (Z.modus === "laden") klassen.push("platz--laedt");
+    if (e && e.bild) klassen.push("platz--foto");
     li.className = klassen.join(" ");
+    const foto = e && e.bild
+      ? '<span class="laden__foto" style="background-image:url(&quot;' + fotoUrl(e) + '&quot;)"></span>'
+      : "";
 
     let innen, nummer, label;
     if (e) {
@@ -190,8 +231,8 @@
     li.innerHTML =
       '<button type="button" class="fenster" aria-label="' + esc(label) + '">' +
         '<span class="innen" aria-hidden="true">' + innen + "</span>" +
-        '<span class="laden laden--l" aria-hidden="true"><span class="nummer">' + nummer + "</span></span>" +
-        '<span class="laden laden--r" aria-hidden="true"></span>' +
+        '<span class="laden laden--l" aria-hidden="true">' + foto + '<span class="nummer">' + nummer + "</span></span>" +
+        '<span class="laden laden--r" aria-hidden="true">' + foto + "</span>" +
         (e ? SCHLEIFE : "") +
       "</button>";
   }
@@ -348,7 +389,19 @@
         "</small><p>" + esc(e.gruss) + "</p></div>";
     }
     html += '<div class="karte__text">' + absaetze(e.text || "") + "</div>";
+    if (e.bild) {
+      html += '<figure class="karte__bild"><img src="' + fotoUrl(e) + '" alt="Foto von ' + esc(e.name) + '" loading="lazy"></figure>';
+    }
+    if (Z.lehrer) {
+      html += '<p class="karte__admin">' +
+        '<button type="button" class="link-knopf" data-foto="neu">' + (e.bild ? "Foto ersetzen" : "Foto hinzufügen") + "</button>" +
+        (e.bild ? '<button type="button" class="link-knopf" data-foto="weg">Foto entfernen</button>' : "") +
+        "</p>";
+    }
     $("karte-text").innerHTML = html;
+    $("karte-text").querySelectorAll("[data-foto]").forEach((b) => {
+      b.addEventListener("click", () => (b.dataset.foto === "neu" ? fotoSetzen(nr) : fotoEntfernen(nr)));
+    });
 
     const l = lesbar();
     const i = l.findIndex((x) => x.nr === nr);
@@ -474,8 +527,36 @@
     });
     sel.addEventListener("change", () => datumsspalte(Number(sel.value) || null));
 
+    // Foto (freiwillig)
+    let foto = null;
+    const fotoInput = f.elements.foto;
+    const fotoTuer = f.querySelector(".foto__tuer");
+    const fotoWeg = f.querySelector(".foto__weg");
+    const fotoText = f.querySelector(".foto__waehlen-text");
+    const fotoZeigen = () => {
+      fotoTuer.classList.toggle("foto__tuer--mit", Boolean(foto));
+      fotoTuer.querySelector(".foto__bild").style.backgroundImage = foto ? 'url("' + foto + '")' : "";
+      fotoWeg.hidden = !foto;
+      fotoText.textContent = foto ? "Anderes Foto" : "Foto auswählen";
+    };
+    fotoInput.addEventListener("change", async () => {
+      const datei = fotoInput.files && fotoInput.files[0];
+      if (!datei) return;
+      const fehler = f.querySelector(".formular__fehler");
+      fotoText.textContent = "Wird vorbereitet …";
+      try {
+        foto = await fotoVerkleinern(datei);
+        fehler.textContent = "";
+      } catch (err) {
+        fehler.textContent = err.message;
+      }
+      fotoInput.value = "";
+      fotoZeigen();
+    });
+    fotoWeg.addEventListener("click", () => { foto = null; fotoZeigen(); });
+
     f.querySelector("[data-abbrechen]").addEventListener("click", () => karte.close());
-    f.addEventListener("submit", (ev) => { ev.preventDefault(); speichern(f, nr); });
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); speichern(f, nr, foto); });
 
     const ziel = $("karte-text");
     ziel.innerHTML = "";
@@ -484,7 +565,7 @@
     karte.querySelector(".karte__inhalt").scrollTop = 0;
   }
 
-  async function speichern(f, nr) {
+  async function speichern(f, nr, foto) {
     const fehler = f.querySelector(".formular__fehler");
     const knopf = f.querySelector('[type="submit"]');
     const w = {};
@@ -512,7 +593,8 @@
         method: "POST", headers,
         body: JSON.stringify({
           nr: nr, datum: Number(w.datum), name: w.name, land: w.land, titel: w.titel,
-          gruss: w.gruss, gruss_sprache: w.gruss_sprache, text: w.text, code: w.code
+          gruss: w.gruss, gruss_sprache: w.gruss_sprache, text: w.text, code: w.code,
+          bild: foto || undefined
         })
       });
       const j = await r.json().catch(() => ({}));
@@ -534,7 +616,9 @@
       kachel(nr, true);
       allesZeichnen(false);
       karte.close();
-      melden("Gespeichert! Ihr Fenster öffnet sich am " + Number(w.datum) + ". Dezember.");
+      melden(j.bildFehler
+        ? "Text gespeichert, aber das Foto hat leider nicht geklappt."
+        : "Gespeichert! Ihr Fenster öffnet sich am " + Number(w.datum) + ". Dezember.");
     } catch (e) {
       fehler.textContent = "Keine Verbindung. Bitte noch einmal versuchen.";
     } finally {
@@ -546,6 +630,45 @@
   }
 
   /* ---------- Kursleitung ---------- */
+
+  function fotoSetzen(nr) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.addEventListener("change", async () => {
+      const datei = input.files && input.files[0];
+      if (!datei) return;
+      try {
+        melden("Foto wird hochgeladen …");
+        const bild = await fotoVerkleinern(datei);
+        const r = await fetch(API + "?nr=" + nr, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "x-lehrer-code": lehrerCode() || "" },
+          body: JSON.stringify({ bild })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { melden(j.fehler || "Das Foto hat nicht geklappt."); return; }
+        await laden();
+        allesZeichnen(true);
+        karteZeigen(nr);
+        melden("Foto gespeichert.");
+      } catch (err) {
+        melden(err.message || "Das Foto hat nicht geklappt.");
+      }
+    });
+    input.click();
+  }
+
+  async function fotoEntfernen(nr) {
+    if (!confirm("Nur das Foto entfernen? Der Text bleibt erhalten.")) return;
+    const r = await fetch(API + "?nr=" + nr + "&nur=bild", { method: "DELETE", headers: { "x-lehrer-code": lehrerCode() || "" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { melden(j.fehler || "Entfernen hat nicht geklappt."); return; }
+    await laden();
+    allesZeichnen(true);
+    karteZeigen(nr);
+    melden("Foto entfernt. Der Text ist unverändert.");
+  }
 
   const anmelden = $("anmelden");
 

@@ -1053,3 +1053,59 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .kater-herz, .kater-z, .kater-blase { animation: none; }
 }
+
+/* --- Fotos auf den Fensterläden (freiwillig) ------------------------------ */
+
+.platz--foto .laden { overflow: hidden; background-image: none; }
+.laden__foto {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 200%;
+  background-color: var(--laden);
+  background-size: cover;
+  background-position: center;
+}
+.laden--l .laden__foto { left: 0; }
+.laden--r .laden__foto { right: 0; }
+.platz--foto .laden::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, 0) 42%);
+  pointer-events: none;
+}
+.platz--foto .laden--r::after { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .45); }
+.platz--foto .nummer { z-index: 2; text-shadow: 0 1px 4px rgba(0, 0, 0, .55); }
+
+/* Formular: Foto auswählen */
+.foto__zeile { display: flex; gap: 18px; align-items: flex-start; }
+.foto__tuer {
+  position: relative;
+  flex: none;
+  width: 96px;
+  aspect-ratio: 5 / 6;
+  overflow: hidden;
+  background-color: var(--laden);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 9px, rgba(0, 0, 0, .13) 9px 10px);
+}
+.foto__tuer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(0, 0, 0, .4);
+}
+.foto__bild { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.foto__steuer { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.foto__waehlen { cursor: pointer; }
+.foto__hinweis { max-width: 30em; }
+
+/* Karte: Foto unter dem Text */
+.karte__bild { margin: 24px 0 0; }
+.karte__bild img { display: block; width: 100%; max-height: 420px; object-fit: cover; }
+.karte__admin { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 18px; }
+.karte__admin .link-knopf { font-size: 14px; }
